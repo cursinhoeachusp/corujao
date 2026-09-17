@@ -1,5 +1,7 @@
-import { Router, Request, Response } from 'express';
-import { 
+import type { Request, Response } from 'express';
+
+const { Router } = require('express');
+import type {
   IAlunoResponse, 
   IGetAlunosQuery, 
   ICriarAlunoBody, 

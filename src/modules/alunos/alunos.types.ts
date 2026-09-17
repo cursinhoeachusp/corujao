@@ -34,7 +34,7 @@ export interface IAtualizarTurnoBody {
 // define o formato de cada dia dentro do array de historico
 export interface IDiaHistorico {
   dia: number;
-  status: "Presente" | "Justificado" | "Falta"; /
+  status: "Presente" | "Justificado" | "Falta"; 
 }
 
 // Define o body do status-historico.
