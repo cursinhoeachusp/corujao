@@ -51,8 +51,9 @@ PORT=3000
 ### Passo E: Rodar o servidor
 Com tudo instalado, levante a API em modo de desenvolvimento:
 
-bash
+``` bash
 npm run dev
+```
 Se aparecer a mensagem de que o servidor está rodando, sucesso! O ts-node-dev ficará ativo; qualquer código que você salvar será recarregado automaticamente no terminal.
 
 
