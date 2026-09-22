@@ -1,23 +1,23 @@
 {
-  "name": "backend-frequencia",
+  "name": "corujao",
   "version": "1.0.0",
   "description": "Backend responsável pelo gerenciamento de presença, alunos, calendários letivos e justificativas do Cursinho Popular da EACH.",
   "main": "index.js",
   "scripts": {
-    "dev": "ts-node-dev --respawn --transpile-only src/app.ts"
+    "dev": "tsx watch src/app.ts"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/cursinhoeachusp/backend-frequencia.git"
+    "url": "git+https://github.com/cursinhoeachusp/corujao.git"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
   "bugs": {
-    "url": "https://github.com/cursinhoeachusp/backend-frequencia/issues"
+    "url": "https://github.com/cursinhoeachusp/corujao/issues"
   },
-  "homepage": "https://github.com/cursinhoeachusp/backend-frequencia#readme",
+  "homepage": "https://github.com/cursinhoeachusp/corujao#readme",
   "dependencies": {
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
@@ -27,7 +27,7 @@
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/node": "^22.20.2",
-    "ts-node-dev": "^2.0.0",
+    "tsx": "^4.23.15",
     "typescript": "^7.0.2"
   }
 }
