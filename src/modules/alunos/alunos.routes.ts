@@ -29,3 +29,5 @@ alunosRoutes.get('/', (req: Request<any, any, any, IGetAlunosQuery>, res: Respon
 
   return res.json(mockAlunos);
 });
+
+module.exports = alunosRoutes;
