@@ -2,6 +2,7 @@
 // Importaçoes necessárias
 const express = require('express');
 const alunosRoutes = require('./modules/alunos/alunos.routes');
+const justificativasRoutes = require('./modules/justificativas/justificativas.routes')
 
 
 // Cria uma instância do express
@@ -17,4 +18,5 @@ app.listen(PORT, () => {
 })
 
 app.use('/api/alunos', alunosRoutes);
+app.use('/api/justificativas', justificativasRoutes);
 
