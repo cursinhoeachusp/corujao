@@ -24,3 +24,9 @@ export interface IPatchJustificativaParams {
 export interface IPatchJustificativaBody {
     statusAnalise: "Aprovado" | "Rejeitado";
 }
+
+export interface IPostJustificativaBody {
+    ra: string;
+    datasFalta: string[];
+    motivo: string;
+}
