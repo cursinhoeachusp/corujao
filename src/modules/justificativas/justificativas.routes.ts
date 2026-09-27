@@ -3,6 +3,8 @@ import type { Request, Response } from "express";
 import type {
   IGetJustificativasResponse,
   IGetJustificativasQuery,
+  IPatchJustificativaBody,
+  IPatchJustificativaParams
 } from "./justificativas.type";
 
 const { Router } = require("express");
@@ -64,7 +66,7 @@ justificativasRoutes.get(
     } catch (error) {
 
         // TODO: Implementar o erro de "esse ra nao existe"
-
+        console.error(error)
         return res.status(500).json({
             sucesso: false,
             erro: "ERRO_INTERNO_SERVIDOR"
@@ -74,5 +76,38 @@ justificativasRoutes.get(
     }
   },
 );
+
+
+justificativasRoutes.patch("/:id/status", async (req: Request<IPatchJustificativaParams, any, IPatchJustificativaBody, any >, res: Response) => {
+    const {id} = req.params;
+    const {statusAnalise} = req.body;
+
+    try {
+
+        if (statusAnalise !== "Aprovado" && statusAnalise !== "Rejeitado") {
+            return res.status(400).json({
+                sucesso: false,
+                erro: "STATUS_ANALISE_INVALIDO"
+            })
+        }
+        // TODO: Implementar a query de atualizacao do status da justificativa referente ao id enviado no parametro de url
+        // TODO: Implementar o erro de justificativa nao encontrada
+        return res.status(200).json({
+            sucesso: true
+        })
+
+    } catch (error) {
+    
+    console.error(error);
+    return res.status(500).json({
+        sucesso: false,
+        erro: "ERRO_INTERNO_SERVIDOR"
+    });
+
+
+        
+
+    }
+})
 
 module.exports = justificativasRoutes;
