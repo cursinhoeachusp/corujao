@@ -16,3 +16,17 @@ export interface IGetJustificativasResponse {
 export interface IGetJustificativasQuery {
     ra?: string;
 }
+
+export interface IPatchJustificativaParams {
+    id?: string;
+}
+
+export interface IPatchJustificativaBody {
+    statusAnalise: "Aprovado" | "Rejeitado";
+}
+
+export interface IPostJustificativaBody {
+    ra: string;
+    datasFalta: string[];
+    motivo: string;
+}
