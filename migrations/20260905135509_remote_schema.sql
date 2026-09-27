@@ -1,3 +1,6 @@
+
+
+
 SET statement_timeout = 0;
 SET lock_timeout = 0;
 SET idle_in_transaction_session_timeout = 0;
@@ -16,13 +19,134 @@ COMMENT ON SCHEMA "public" IS 'standard public schema';
 
 CREATE EXTENSION IF NOT EXISTS "pg_stat_statements" WITH SCHEMA "extensions";
 
+
+
+
+
+
 CREATE EXTENSION IF NOT EXISTS "pgcrypto" WITH SCHEMA "extensions";
 
+
+
+
+
+
 CREATE EXTENSION IF NOT EXISTS "supabase_vault" WITH SCHEMA "vault";
+
+
+
+
+
 
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp" WITH SCHEMA "extensions";
 
 
+
+
+
+
+CREATE TYPE "public"."causas_penalidade" AS ENUM (
+    'atraso',
+    'dano',
+    'perda'
+);
+
+
+ALTER TYPE "public"."causas_penalidade" OWNER TO "postgres";
+
+
+CREATE TYPE "public"."dias_semana" AS ENUM (
+    'seg',
+    'ter',
+    'qua',
+    'qui',
+    'sex',
+    'sab',
+    'dom'
+);
+
+
+ALTER TYPE "public"."dias_semana" OWNER TO "postgres";
+
+
+CREATE TYPE "public"."status_dia_letivo" AS ENUM (
+    'normal',
+    'feriado',
+    'cancelado',
+    'nivelamento'
+);
+
+
+ALTER TYPE "public"."status_dia_letivo" OWNER TO "postgres";
+
+
+CREATE TYPE "public"."status_exemplar" AS ENUM (
+    'disponivel',
+    'indisponivel'
+);
+
+
+ALTER TYPE "public"."status_exemplar" OWNER TO "postgres";
+
+
+CREATE TYPE "public"."status_justificativa" AS ENUM (
+    'aprovado',
+    'reprovado',
+    'pendente'
+);
+
+
+ALTER TYPE "public"."status_justificativa" OWNER TO "postgres";
+
+
+CREATE TYPE "public"."status_presenca" AS ENUM (
+    'presente',
+    'falta',
+    'justificado'
+);
+
+
+ALTER TYPE "public"."status_presenca" OWNER TO "postgres";
+
+
+CREATE TYPE "public"."tipos_agenda" AS ENUM (
+    'aula',
+    'plantao',
+    'desenvolvimento'
+);
+
+
+ALTER TYPE "public"."tipos_agenda" OWNER TO "postgres";
+
+
+CREATE TYPE "public"."tipos_penalidade" AS ENUM (
+    'suspensao',
+    'multa'
+);
+
+
+ALTER TYPE "public"."tipos_penalidade" OWNER TO "postgres";
+
+
+CREATE TYPE "public"."tipos_perfil" AS ENUM (
+    'aluno',
+    'professor',
+    'administrador',
+    'visitante'
+);
+
+
+ALTER TYPE "public"."tipos_perfil" OWNER TO "postgres";
+
+
+CREATE TYPE "public"."turnos" AS ENUM (
+    'matutino',
+    'vespertino',
+    'noturno'
+);
+
+
+ALTER TYPE "public"."turnos" OWNER TO "postgres";
 
 SET default_tablespace = '';
 
@@ -32,13 +156,13 @@ SET default_table_access_method = "heap";
 CREATE TABLE IF NOT EXISTS "public"."agendas" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "created_at" timestamp with time zone DEFAULT ("now"() AT TIME ZONE 'utc'::"text") NOT NULL,
-    "turno" "text",
-    "dia_semana" "text",
+    "turno" "public"."turnos",
+    "dia_semana" "public"."dias_semana",
     "data" "date",
     "horario_inicio" time without time zone,
     "horario_fim" time without time zone,
     "disciplina" "text",
-    "tipo" "text"
+    "tipo" "public"."tipos_agenda"
 );
 
 
@@ -61,8 +185,8 @@ CREATE TABLE IF NOT EXISTS "public"."dias_letivos" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "created_at" timestamp with time zone DEFAULT ("now"() AT TIME ZONE 'utc'::"text") NOT NULL,
     "data" "date",
-    "turno" "text",
-    "status" "text"
+    "turno" "public"."turnos",
+    "status" "public"."status_dia_letivo"
 );
 
 
@@ -89,7 +213,7 @@ CREATE TABLE IF NOT EXISTS "public"."exemplares" (
     "created_at" timestamp with time zone DEFAULT ("now"() AT TIME ZONE 'utc'::"text") NOT NULL,
     "id_livro" "uuid",
     "codigo" "text",
-    "status" "text"
+    "status" "public"."status_exemplar"
 );
 
 
@@ -112,7 +236,7 @@ CREATE TABLE IF NOT EXISTS "public"."justificativas" (
     "created_at" timestamp with time zone DEFAULT ("now"() AT TIME ZONE 'utc'::"text") NOT NULL,
     "id_presenca" "uuid",
     "motivo" "text",
-    "status" "text"
+    "status" "public"."status_justificativa"
 );
 
 
@@ -138,7 +262,7 @@ CREATE TABLE IF NOT EXISTS "public"."matriculas" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "created_at" timestamp with time zone DEFAULT ("now"() AT TIME ZONE 'utc'::"text") NOT NULL,
     "id_aluno" "uuid",
-    "turno" "text",
+    "turno" "public"."turnos",
     "data_ingresso" "date",
     "data_conclusao" "date",
     "data_evasao" "date",
@@ -167,8 +291,8 @@ CREATE TABLE IF NOT EXISTS "public"."penalidades" (
     "id_emprestimo" "uuid",
     "data_inicio" "date",
     "data_fim" "date",
-    "tipo" "text",
-    "causa" "text"
+    "tipo" "public"."tipos_penalidade",
+    "causa" "public"."causas_penalidade"
 );
 
 
@@ -179,7 +303,7 @@ CREATE TABLE IF NOT EXISTS "public"."perfis" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "created_at" timestamp with time zone DEFAULT ("now"() AT TIME ZONE 'utc'::"text") NOT NULL,
     "id_user" "uuid",
-    "perfil" "text"
+    "perfil" "public"."tipos_perfil"
 );
 
 
@@ -191,7 +315,7 @@ CREATE TABLE IF NOT EXISTS "public"."presencas" (
     "created_at" timestamp with time zone DEFAULT ("now"() AT TIME ZONE 'utc'::"text") NOT NULL,
     "id_matricula" "uuid",
     "id_dia_letivo" "uuid",
-    "status" "text"
+    "status" "public"."status_presenca"
 );
 
 
@@ -666,10 +790,18 @@ GRANT ALL ON TABLE "public"."reservas" TO "service_role";
 
 
 
+
+
+
+
+
+
 ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON SEQUENCES TO "postgres";
 ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON SEQUENCES TO "anon";
 ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON SEQUENCES TO "authenticated";
 ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON SEQUENCES TO "service_role";
+
+
 
 
 
@@ -682,7 +814,40 @@ ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON FUN
 
 
 
+
+
 ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON TABLES TO "postgres";
 ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON TABLES TO "anon";
 ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON TABLES TO "authenticated";
 ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON TABLES TO "service_role";
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
