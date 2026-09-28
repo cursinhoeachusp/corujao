@@ -1,8 +1,8 @@
 
 // Importaçoes necessárias
 const express = require('express');
-const alunosRoutes = require('./modules/alunos/alunos.routes');
-const justificativasRoutes = require('./modules/justificativas/justificativas.routes')
+const alunosRoutes = require('./modules/sistema-de-chamada/alunos/alunos.routes');
+const justificativasRoutes = require('./modules/sistema-de-chamada/justificativas/justificativas.routes')
 
 
 // Cria uma instância do express
