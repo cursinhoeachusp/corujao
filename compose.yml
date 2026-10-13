@@ -11,9 +11,9 @@ services:
       PORT: 3000
       DB_HOST: atenadados
       DB_PORT: 5432
-      DB_NAME: teste
-      DB_USER: teste
-      DB_PASSWORD: teste
+      DB_NAME: atenadados
+      DB_USER: atenadados_app
+      DB_PASSWORD: app_dev_password
     depends_on:
       - atenadados
 
@@ -22,13 +22,16 @@ services:
     container_name: atenadados
     restart: unless-stopped
     environment:
-      POSTGRES_USER: teste
-      POSTGRES_PASSWORD: teste
-      POSTGRES_DB: teste
+      POSTGRES_DB: atenadados
+      POSTGRES_USER: atenadados_admin
+      POSTGRES_PASSWORD: admin_dev_password
     ports:
       - "5432:5432"
     volumes:
       - atenadados_data:/var/lib/postgresql/data
+      - ./docker/postgres/001-configure-database.sql:/docker-entrypoint-initdb.d/001-configure-database.sql:ro
+      - ./migrations/20260925230000_initial_schema.sql:/docker-entrypoint-initdb.d/002-initial-schema.sql:ro
+      - ./docker/postgres/003-grant-app-permissions.sql:/docker-entrypoint-initdb.d/003-grant-app-permissions.sql:ro
 
   adminer:
     image: adminer:latest
