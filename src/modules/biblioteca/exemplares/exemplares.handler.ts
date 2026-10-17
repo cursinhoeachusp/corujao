@@ -1,10 +1,6 @@
 import type { Request, Response } from 'express';
-import { z } from 'zod';
 import * as queries from './exemplares.queries.js';
-
-export const addCopiesSchema = z.strictObject({ quantidade: z.number().int().positive() });
-export const statusSchema = z.enum(['disponivel', 'indisponivel']);
-export const idSchema = z.guid();
+import { addCopiesSchema, idSchema, statusSchema } from './exemplares.schemas.js';
 
 function responderErro(res: Response, status: number, message: string) { return res.status(status).json(message); }
 function responderErroBanco(res: Response, err: unknown, message: string) {

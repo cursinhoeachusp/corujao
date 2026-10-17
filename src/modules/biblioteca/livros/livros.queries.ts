@@ -1,5 +1,5 @@
 import { executarTransacao, pool } from '../../../config/db.js';
-import type { CSVLivro, LivroInput } from './livros.handler.js';
+import type { CSVLivro, LivroInput } from './livros.schemas.js';
 import { inserirExemplares, type Exemplar } from '../exemplares/exemplares.queries.js';
 
 export interface Livro {

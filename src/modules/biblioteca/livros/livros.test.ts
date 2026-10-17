@@ -2,9 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Request, Response } from 'express';
 import { app } from '../../../app.js';
-import {
-  bookSchema, createBookSchema, excluirLivro, fieldsSchema, listarLivros, idSchema, lerCSVImportacao,
-} from './livros.handler.js';
+import { excluirLivro, listarLivros, lerCSVImportacao } from './livros.handler.js';
+import { bookSchema, createBookSchema, fieldsSchema, idSchema } from './livros.schemas.js';
 
 const header = 'isbn,titulo,editora,edicao,categoria,autores,quantidade_exemplares';
 

@@ -3,7 +3,8 @@ import test from 'node:test';
 import type { Request, Response } from 'express';
 import type { PoolClient } from 'pg';
 import { pool } from '../../../config/db.js';
-import { addCopiesSchema, excluirExemplar, idSchema, statusSchema } from './exemplares.handler.js';
+import { excluirExemplar } from './exemplares.handler.js';
+import { addCopiesSchema, idSchema, statusSchema } from './exemplares.schemas.js';
 import { adicionarExemplares } from './exemplares.queries.js';
 
 function substituirConexao(codigosIniciais: Array<string | null>, falharNaInsercao?: number) {

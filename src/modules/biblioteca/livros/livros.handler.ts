@@ -1,28 +1,10 @@
 import type { NextFunction, Request, Response } from 'express';
 import { parse } from 'csv-parse/sync';
-import { z } from 'zod';
 import * as queries from './livros.queries.js';
+import { bookSchema, createBookSchema, csvQuantitySchema, fieldsSchema, idSchema } from './livros.schemas.js';
+import type { CSVLivro } from './livros.schemas.js';
 
-const fields = ['id', 'created_at', 'isbn', 'autor', 'titulo', 'editora', 'edicao', 'categoria'] as const;
-export const bookSchema = z.strictObject({
-  isbn: z.string().min(1),
-  titulo: z.string().min(1),
-  autor: z.string().min(1),
-  editora: z.string().optional(),
-  edicao: z.string().optional(),
-  categoria: z.string().optional(),
-});
-const quantitySchema = z.number().int().nonnegative();
-export const createBookSchema = bookSchema.extend({ quantidade_exemplares: quantitySchema.default(0) });
-export const idSchema = z.guid();
-export const fieldsSchema = z.string()
-  .transform((value) => value.split(',').map((field) => field.trim()).filter(Boolean))
-  .pipe(z.array(z.enum(fields)).min(1));
 const csvHeader = ['isbn', 'titulo', 'editora', 'edicao', 'categoria', 'autores', 'quantidade_exemplares'];
-const csvQuantitySchema = z.string().regex(/^\d+$/).transform(Number);
-
-export type LivroInput = z.infer<typeof bookSchema>;
-export type CSVLivro = z.infer<typeof createBookSchema>;
 
 export function lerCSVImportacao(buffer: Buffer): { rows: CSVLivro[] } | { error: string } {
   let records: string[][];
