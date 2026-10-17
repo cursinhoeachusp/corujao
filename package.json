@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "tsx watch src/app.ts",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test src/modules/biblioteca/livros/*.test.ts src/modules/biblioteca/exemplares/*.test.ts"
+    "test": "node --import tsx --test \"src/modules/**/*.test.ts\""
   },
   "repository": {
     "type": "git",

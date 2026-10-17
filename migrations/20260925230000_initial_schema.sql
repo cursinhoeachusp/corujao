@@ -64,7 +64,8 @@ CREATE TABLE public.livros (
     autor text,
     editora text,
     edicao text,
-    categoria text
+    categoria text,
+    CONSTRAINT livros_isbn_unique UNIQUE (isbn)
 );
 
 CREATE TABLE public.exemplares (
@@ -72,7 +73,8 @@ CREATE TABLE public.exemplares (
     created_at timestamptz NOT NULL DEFAULT now(),
     id_livro uuid REFERENCES public.livros(id) ON DELETE SET NULL,
     codigo text,
-    status text
+    status text,
+    CONSTRAINT exemplares_codigo_unique UNIQUE (codigo)
 );
 
 CREATE TABLE public.matriculas (
