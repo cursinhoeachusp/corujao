@@ -61,3 +61,8 @@ Se aparecer a mensagem de que o servidor está rodando, sucesso! O ts-node-dev f
 ## Tecnologias Utilizadas
 
 - Depois preenchemos isso
+
+## Documentação da biblioteca
+
+- [Endpoints antigos](docs/biblioteca/ENDPOINTS_ANTIGOS.md)
+- [Novos endpoints](docs/biblioteca/ENDPOINTS_NOVOS.md)
