@@ -29,12 +29,6 @@ CREATE TABLE atenadados.sessoes (
     ip_origem inet
 );
 
-CREATE INDEX sessoes_usuario_id_idx
-    ON atenadados.sessoes (usuario_id);
-
-CREATE INDEX sessoes_expira_em_idx
-    ON atenadados.sessoes (expira_em);
-
 CREATE TABLE atenadados.agendas (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     criado_em timestamptz NOT NULL DEFAULT now(),
@@ -58,7 +52,7 @@ CREATE TABLE atenadados.alunos (
 CREATE TABLE atenadados.dias_letivos (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     criado_em timestamptz NOT NULL DEFAULT now(),
-    data date UNIQUE,
+    data date,
     turno text,
     status text
 );

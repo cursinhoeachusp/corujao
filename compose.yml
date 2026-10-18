@@ -29,9 +29,8 @@ services:
       - "5432:5432"
     volumes:
       - atenadados_data:/var/lib/postgresql/data
-      - ./docker/postgres/001-configure-database.sql:/docker-entrypoint-initdb.d/001-configure-database.sql:ro
-      - ./migrations/20260925230000_initial_schema.sql:/docker-entrypoint-initdb.d/002-initial-schema.sql:ro
-      - ./docker/postgres/003-grant-app-permissions.sql:/docker-entrypoint-initdb.d/003-grant-app-permissions.sql:ro
+      - ./docker/postgres/001-database-config.sql:/docker-entrypoint-initdb.d/001-database-config.sql:ro
+      - ./docker/postgres/002-schema.sql:/docker-entrypoint-initdb.d/002-schema.sql:ro
 
   adminer:
     image: adminer:latest
