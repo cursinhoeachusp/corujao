@@ -8,7 +8,4 @@ RUN npm install
 COPY tsconfig.json ./
 COPY src ./src
 
-ENV NODE_ENV=production
-EXPOSE 3000
-
 CMD ["npx", "tsx", "src/app.ts"]
