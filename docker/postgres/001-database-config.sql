@@ -1,8 +1,10 @@
+\getenv atenadados_app_password DB_APP_PASSWORD
+
 SET TIME ZONE 'America/Sao_Paulo';
 
 CREATE ROLE atenadados_app
     LOGIN
-    PASSWORD 'app_dev_password'
+    PASSWORD :'atenadados_app_password'
     NOSUPERUSER
     NOCREATEDB
     NOCREATEROLE
@@ -13,14 +15,14 @@ CREATE SCHEMA atenadados
 
 REVOKE ALL ON SCHEMA public FROM PUBLIC;
 
-GRANT USAGE ON SCHEMA atenadados
-    TO atenadados_app;
-
 ALTER ROLE atenadados_admin
     SET search_path = atenadados, public;
 
 ALTER ROLE atenadados_app
     SET search_path = atenadados, public;
+
+GRANT USAGE ON SCHEMA atenadados
+    TO atenadados_app;
 
 GRANT SELECT, INSERT, UPDATE, DELETE
 ON ALL TABLES IN SCHEMA atenadados
