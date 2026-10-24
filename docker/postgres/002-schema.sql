@@ -1,32 +1,45 @@
 CREATE TABLE atenadados.usuarios (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     criado_em timestamptz NOT NULL DEFAULT now(),
+    nupe bigint GENERATED ALWAYS AS IDENTITY NOT NULL UNIQUE,
     nome text,
     email text UNIQUE,
     email_verificado_em timestamptz,
-    senha_hash text,
     ativo boolean NOT NULL DEFAULT true
+);
+
+CREATE TABLE atenadados.credenciais (
+    id_usuario uuid PRIMARY KEY REFERENCES atenadados.usuarios(id) ON DELETE CASCADE,
+    criado_em timestamptz NOT NULL DEFAULT now(),
+    hash_senha text NOT NULL
 );
 
 CREATE TABLE atenadados.identidades (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     criado_em timestamptz NOT NULL DEFAULT now(),
-    usuario_id uuid NOT NULL REFERENCES atenadados.usuarios(id) ON DELETE CASCADE,
+    id_usuario uuid NOT NULL REFERENCES atenadados.usuarios(id) ON DELETE CASCADE,
     provedor text NOT NULL,
-    provedor_usuario_id text NOT NULL,
-    UNIQUE (provedor, provedor_usuario_id)
+    id_usuario_provedor text NOT NULL,
+    UNIQUE (provedor, id_usuario_provedor)
 );
 
 CREATE TABLE atenadados.sessoes (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     criado_em timestamptz NOT NULL DEFAULT now(),
-    usuario_id uuid NOT NULL REFERENCES atenadados.usuarios(id) ON DELETE CASCADE,
-    token_hash text NOT NULL UNIQUE,
+    id_usuario uuid NOT NULL REFERENCES atenadados.usuarios(id) ON DELETE CASCADE,
+    hash_token text NOT NULL UNIQUE,
     expira_em timestamptz NOT NULL,
     revogado_em timestamptz,
     ultimo_uso_em timestamptz,
     user_agent text,
     ip_origem inet
+);
+
+CREATE TABLE atenadados.perfis (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    criado_em timestamptz NOT NULL DEFAULT now(),
+    id_usuario uuid NOT NULL REFERENCES atenadados.usuarios(id) ON DELETE CASCADE,
+    perfil text NOT NULL
 );
 
 CREATE TABLE atenadados.agendas (
@@ -145,11 +158,4 @@ CREATE TABLE atenadados.reservas (
     id_aluno uuid REFERENCES atenadados.alunos(id) ON DELETE SET NULL,
     id_livro uuid REFERENCES atenadados.livros(id) ON DELETE SET NULL,
     concluido boolean NOT NULL DEFAULT false
-);
-
-CREATE TABLE atenadados.perfis (
-    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    criado_em timestamptz NOT NULL DEFAULT now(),
-    id_usuario uuid NOT NULL REFERENCES atenadados.usuarios(id) ON DELETE CASCADE,
-    perfil text NOT NULL
 );
