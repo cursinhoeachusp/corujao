@@ -67,7 +67,8 @@ CREATE TABLE atenadados.dias_letivos (
     criado_em timestamptz NOT NULL DEFAULT now(),
     data date,
     turno text,
-    status text
+    status text,
+    CONSTRAINT dias_letivos_data_turno_key UNIQUE (data, turno)
 );
 
 CREATE TABLE atenadados.livros (
@@ -97,7 +98,8 @@ CREATE TABLE atenadados.matriculas (
     data_ingresso date,
     data_conclusao date,
     data_evasao date,
-    motivo_evasao text
+    motivo_evasao text,
+    CONSTRAINT matriculas_aluno_data_ingresso_key UNIQUE (id_aluno, data_ingresso)
 );
 
 CREATE TABLE atenadados.presencas (
@@ -105,7 +107,8 @@ CREATE TABLE atenadados.presencas (
     criado_em timestamptz NOT NULL DEFAULT now(),
     id_matricula uuid REFERENCES atenadados.matriculas(id) ON DELETE SET NULL,
     id_dia_letivo uuid REFERENCES atenadados.dias_letivos(id) ON DELETE SET NULL,
-    status text
+    status text,
+    CONSTRAINT presencas_matricula_dia_letivo_key UNIQUE (id_matricula, id_dia_letivo)
 );
 
 CREATE TABLE atenadados.justificativas (
