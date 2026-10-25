@@ -9,14 +9,14 @@
 Baixe o código do GitHub para a sua máquina:
 
 ```bash
-git clone https://github.com/cursinhoeachusp/backend-frequencia
+git clone https://github.com/cursinhoeachusp/corujao
 ```
 
 ### Passo B: Acessar a pasta do projeto
 Navegue até o diretório que acabou de ser criado:
 
 ```bash
-cd backend-frequencia
+cd src
 ```
 
 ### Passo C: Configurar as variáveis de ambiente
