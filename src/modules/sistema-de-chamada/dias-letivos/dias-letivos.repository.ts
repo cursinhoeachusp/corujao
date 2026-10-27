@@ -3,8 +3,8 @@ import type {
   StatusDiaLetivo,
   TurnoDiaLetivo,
 } from "./dias-letivos.types";
-
 import db = require("../../../config/db");
+
 const { pool } = db;
 
 const STATUS_PARA_BANCO: Record<StatusDiaLetivo, string> = {

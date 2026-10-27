@@ -2,15 +2,16 @@
 // Precisa vir antes dos requires abaixo, porque db.ts le as variaveis ao ser importado.
 require("dotenv").config({ quiet: true });
 
+// Importaçoes necessárias
 import express from "express";
+import { tratarErros } from "./middlewares/erro-handler.js";
 import exemplaresRoutes from "./modules/biblioteca/exemplares/exemplares.routes.js";
 import livrosRoutes from "./modules/biblioteca/livros/livros.routes.js";
-const alunosRoutes = require("./modules/sistema-de-chamada/alunos/alunos.routes.js");
-const justificativasRoutes = require("./modules/sistema-de-chamada/justificativas/justificativas.routes.js");
-const diasLetivosRoutes = require("./modules/sistema-de-chamada/dias-letivos/dias-letivos.routes");
-const presencasRoutes = require("./modules/sistema-de-chamada/presencas/presencas.routes");
-const estatisticasRoutes = require("./modules/sistema-de-chamada/estatisticas/estatisticas.routes");
-const { tratarErros } = require("./middlewares/error-handler");
+import { alunosRoutes } from "./modules/sistema-de-chamada/alunos/alunos.routes.js";
+import { diasLetivosRoutes } from "./modules/sistema-de-chamada/dias-letivos/dias-letivos.routes";
+import { estatisticasRoutes } from "./modules/sistema-de-chamada/estatisticas/estatisticas.routes";
+import { justificativasRoutes } from "./modules/sistema-de-chamada/justificativas/justificativas.routes.js";
+import { presencasRoutes } from "./modules/sistema-de-chamada/presencas/presencas.routes";
 
 // Cria uma instância do express
 export const app = express();
