@@ -1,7 +1,6 @@
-import { Router } from 'express';
-import { excluirExemplar } from './exemplares.handler.js';
+import { Router } from "express";
+import { excluirExemplar } from "./exemplares.handler.js";
 
-const router = Router();
-router.delete('/:id', excluirExemplar);
+export const exemplaresRoutes = Router();
 
-export default router;
+exemplaresRoutes.delete("/:id", excluirExemplar);

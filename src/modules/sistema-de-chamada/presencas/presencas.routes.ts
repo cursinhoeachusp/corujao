@@ -114,5 +114,3 @@ presencasRoutes.post(
     }
   },
 );
-
-module.exports = presencasRoutes;

@@ -56,5 +56,3 @@ estatisticasRoutes.get(
     }
   },
 );
-
-module.exports = estatisticasRoutes;

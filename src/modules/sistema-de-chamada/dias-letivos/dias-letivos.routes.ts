@@ -107,5 +107,3 @@ diasLetivosRoutes.patch(
     res.json({ sucesso: true });
   },
 );
-
-module.exports = diasLetivosRoutes;

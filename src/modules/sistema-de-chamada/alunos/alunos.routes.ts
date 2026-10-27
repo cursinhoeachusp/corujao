@@ -322,5 +322,3 @@ alunosRoutes.patch(
     return res.json({ sucesso: true });
   },
 );
-
-module.exports = alunosRoutes;

@@ -135,5 +135,3 @@ justificativasRoutes.post(
     }
   },
 );
-
-module.exports = justificativasRoutes;

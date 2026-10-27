@@ -1,12 +1,9 @@
-// Carrega as variaveis do .env (em Docker elas ja vem do compose; localmente vem do arquivo).
-// Precisa vir antes dos requires abaixo, porque db.ts le as variaveis ao ser importado.
-require("dotenv").config({ quiet: true });
-
 // Importaçoes necessárias
+import "dotenv/config";
 import express from "express";
 import { tratarErros } from "./middlewares/erro-handler.js";
-import exemplaresRoutes from "./modules/biblioteca/exemplares/exemplares.routes.js";
-import livrosRoutes from "./modules/biblioteca/livros/livros.routes.js";
+import { exemplaresRoutes } from "./modules/biblioteca/exemplares/exemplares.routes.js";
+import { livrosRoutes } from "./modules/biblioteca/livros/livros.routes.js";
 import { alunosRoutes } from "./modules/sistema-de-chamada/alunos/alunos.routes.js";
 import { diasLetivosRoutes } from "./modules/sistema-de-chamada/dias-letivos/dias-letivos.routes";
 import { estatisticasRoutes } from "./modules/sistema-de-chamada/estatisticas/estatisticas.routes";

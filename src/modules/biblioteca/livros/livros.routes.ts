@@ -1,18 +1,28 @@
-import { Router } from 'express';
-import multer from 'multer';
-import * as livros from './livros.handler.js';
-import { listarExemplares, adicionarExemplares } from '../exemplares/exemplares.handler.js';
+import { Router } from "express";
+import multer from "multer";
+import {
+  adicionarExemplares,
+  listarExemplares,
+} from "../exemplares/exemplares.handler.js";
+import * as livros from "./livros.handler.js";
 
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: 1 } });
-const router = Router();
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+});
 
-router.get('/', livros.listarLivros);
-router.get('/isbn/:isbn', livros.buscarLivroPorISBN);
-router.post('/', livros.criarLivro);
-router.post('/import', upload.single('arquivo'), livros.tratarErroUpload, livros.importarLivros);
-router.put('/:id', livros.atualizarLivro);
-router.delete('/:id', livros.excluirLivro);
-router.get('/:id/exemplares', listarExemplares);
-router.post('/:id/exemplares', adicionarExemplares);
+export const livrosRoutes = Router();
 
-export default router;
+livrosRoutes.get("/", livros.listarLivros);
+livrosRoutes.get("/isbn/:isbn", livros.buscarLivroPorISBN);
+livrosRoutes.post("/", livros.criarLivro);
+livrosRoutes.post(
+  "/import",
+  upload.single("arquivo"),
+  livros.tratarErroUpload,
+  livros.importarLivros,
+);
+livrosRoutes.put("/:id", livros.atualizarLivro);
+livrosRoutes.delete("/:id", livros.excluirLivro);
+livrosRoutes.get("/:id/exemplares", listarExemplares);
+livrosRoutes.post("/:id/exemplares", adicionarExemplares);
