@@ -1,14 +1,14 @@
 // Importaçoes necessárias
 import "dotenv/config";
 import express from "express";
-import { tratarErros } from "./middlewares/erro-handler.js";
+import { tratarErros } from "./middlewares/error-handler.js";
 import { exemplaresRoutes } from "./modules/biblioteca/exemplares/exemplares.routes.js";
 import { livrosRoutes } from "./modules/biblioteca/livros/livros.routes.js";
 import { alunosRoutes } from "./modules/sistema-de-chamada/alunos/alunos.routes.js";
-import { diasLetivosRoutes } from "./modules/sistema-de-chamada/dias-letivos/dias-letivos.routes";
-import { estatisticasRoutes } from "./modules/sistema-de-chamada/estatisticas/estatisticas.routes";
+import { diasLetivosRoutes } from "./modules/sistema-de-chamada/dias-letivos/dias-letivos.routes.js";
+import { estatisticasRoutes } from "./modules/sistema-de-chamada/estatisticas/estatisticas.routes.js";
 import { justificativasRoutes } from "./modules/sistema-de-chamada/justificativas/justificativas.routes.js";
-import { presencasRoutes } from "./modules/sistema-de-chamada/presencas/presencas.routes";
+import { presencasRoutes } from "./modules/sistema-de-chamada/presencas/presencas.routes.js";
 
 // Cria uma instância do express
 export const app = express();

@@ -2,10 +2,8 @@ import type {
   IDiaLetivoResponse,
   StatusDiaLetivo,
   TurnoDiaLetivo,
-} from "./dias-letivos.types";
-import db = require("../../../config/db");
-
-const { pool } = db;
+} from "./dias-letivos.types.js";
+import { pool } from "../../../config/db.js";
 
 const STATUS_PARA_BANCO: Record<StatusDiaLetivo, string> = {
   Normal: "normal",
@@ -61,7 +59,7 @@ const ATUALIZAR_STATUS_DIA_LETIVO = `
 `;
 
 // lista os dias letivos, opcionalmente filtrando por mes (1-12) e/ou ano
-async function listarDiasLetivos(
+export async function listarDiasLetivos(
   mes?: number,
   ano?: number,
 ): Promise<IDiaLetivoResponse[]> {
@@ -70,7 +68,7 @@ async function listarDiasLetivos(
     ano ?? null,
   ]);
 
-  return rows.map((linha) => ({
+  return rows.map((linha: any) => ({
     id: linha.id,
     data: linha.data,
     turno: converterTurno(linha.turno),
@@ -80,7 +78,7 @@ async function listarDiasLetivos(
 
 // atualiza o status de um dia letivo. devolve false se nao existe dia com esse id.
 // o id precisa ser um uuid valido, senao o Postgres rejeita a query
-async function atualizarStatusDiaLetivo(
+export async function atualizarStatusDiaLetivo(
   id: string,
   status: StatusDiaLetivo,
 ): Promise<boolean> {
@@ -90,5 +88,3 @@ async function atualizarStatusDiaLetivo(
   ]);
   return rowCount === 1;
 }
-
-export = { listarDiasLetivos, atualizarStatusDiaLetivo };
