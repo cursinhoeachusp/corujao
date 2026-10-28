@@ -12,8 +12,11 @@ const { registrarPresenca } = presencasRepository;
 
 const presencasRoutes = Router();
 
-// constantes e helpers
+// ---------------------------------------------------------------------------
+// Constantes e helpers
+// ---------------------------------------------------------------------------
 
+// texto ausente = undefined, null, nao-string ou string vazia/so espacos
 const textoAusente = (valor: unknown): boolean =>
   typeof valor !== 'string' || valor.trim() === '';
 
@@ -25,7 +28,9 @@ const STATUS_HTTP_DO_ERRO: Record<Exclude<ResultadoRegistroPresenca, 'REGISTRADA
   PRESENCA_JA_REGISTRADA: 409
 };
 
+// ---------------------------------------------------------------------------
 // POST /api/presencas
+// ---------------------------------------------------------------------------
 
 presencasRoutes.post(
   '/',
@@ -56,5 +61,3 @@ presencasRoutes.post(
 );
 
 module.exports = presencasRoutes;
-
-// teste
