@@ -1,6 +1,6 @@
 import type { IdentificadorAluno, ResultadoRegistroPresenca } from './presencas.types';
 
-import db = require('../../../db');
+import db = require('../../../config/db');
 const { pool } = db;
 
 // regras que o repository aplica

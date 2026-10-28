@@ -4,7 +4,9 @@
   "description": "Backend responsável pelo gerenciamento de presença, alunos, calendários letivos e justificativas do Cursinho Popular da EACH.",
   "main": "index.js",
   "scripts": {
-    "dev": "tsx watch src/app.ts"
+    "dev": "tsx watch src/app.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test \"src/modules/**/*.test.ts\""
   },
   "repository": {
     "type": "git",
@@ -20,13 +22,17 @@
   "homepage": "https://github.com/cursinhoeachusp/corujao#readme",
   "dependencies": {
     "cors": "^2.8.6",
+    "csv-parse": "^7.0.3",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
-    "pg": "^8.23.1"
+    "multer": "^2.5.0",
+    "pg": "^8.23.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
+    "@types/multer": "^2.3.0",
     "@types/node": "^22.20.2",
     "@types/pg": "^8.23.1",
     "tsx": "^4.23.15",
