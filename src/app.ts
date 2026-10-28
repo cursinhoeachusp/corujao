@@ -1,7 +1,7 @@
 // Importaçoes necessárias
 import "dotenv/config";
 import express from "express";
-import { tratarErros } from "./middlewares/erro-handler.js";
+import { tratarErros } from "./middlewares/error-handler.js";
 import { exemplaresRoutes } from "./modules/biblioteca/exemplares/exemplares.routes.js";
 import { livrosRoutes } from "./modules/biblioteca/livros/livros.routes.js";
 import { alunosRoutes } from "./modules/sistema-de-chamada/alunos/alunos.routes.js";
