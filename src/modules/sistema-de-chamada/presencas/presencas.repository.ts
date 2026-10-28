@@ -1,4 +1,4 @@
-import type { IdentificadorAluno, ResultadoRegistroPresenca } from './presencas.types';
+  import type { IdentificadorAluno, ResultadoRegistroPresenca } from './presencas.types.js';
 
 import db = require('../../../config/db');
 const { pool } = db;
@@ -59,7 +59,7 @@ const INSERIR_PRESENCA = `
 `;
 
 // registra a presenca de hoje para o aluno identificado por RA ou por nome
-async function registrarPresenca(identificador: IdentificadorAluno): Promise<ResultadoRegistroPresenca> {
+export async function registrarPresenca(identificador: IdentificadorAluno): Promise<ResultadoRegistroPresenca> {
   // 1. localizar o aluno com matricula ativa
   const { rows: alunos } =
     'ra' in identificador
@@ -85,5 +85,3 @@ async function registrarPresenca(identificador: IdentificadorAluno): Promise<Res
   const { rowCount } = await pool.query(INSERIR_PRESENCA, [idMatricula, dia.id]);
   return rowCount === 1 ? 'REGISTRADA' : 'PRESENCA_JA_REGISTRADA';
 }
-
-export = { registrarPresenca };

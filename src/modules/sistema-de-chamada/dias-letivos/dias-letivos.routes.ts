@@ -1,17 +1,15 @@
-import type { Request, Response } from "express";
-import { Router } from "express";
+import { Router } from 'express';
+import type { Request, Response } from 'express';
 import type {
-  IAtualizarStatusDiaBody,
-  IDiaLetivoParams,
   IDiaLetivoResponse,
-  IErroResponse,
   IGetDiasLetivosQuery,
+  IDiaLetivoParams,
+  IAtualizarStatusDiaBody,
+  IErroResponse,
   RespostaPadrao,
-  StatusDiaLetivo,
-} from "./dias-letivos.types";
-import diasLetivosRepository = require("./dias-letivos.repository");
-
-const { listarDiasLetivos, atualizarStatusDiaLetivo } = diasLetivosRepository;
+  StatusDiaLetivo
+} from './dias-letivos.types.js';
+import { listarDiasLetivos, atualizarStatusDiaLetivo } from './dias-letivos.repository.js';
 
 export const diasLetivosRoutes = Router();
 

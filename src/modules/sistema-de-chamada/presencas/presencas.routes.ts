@@ -1,20 +1,15 @@
+import { Router } from 'express';
 import type { Request, Response } from 'express';
-
-const { Router } = require('express');
 import type {
   IRegistrarPresencaBody,
   ResultadoRegistroPresenca,
   RespostaPadrao
-} from './presencas.types';
-import presencasRepository = require('./presencas.repository');
+} from './presencas.types.js';
+import { registrarPresenca } from './presencas.repository.js';
 
-const { registrarPresenca } = presencasRepository;
+export const presencasRoutes = Router();
 
-const presencasRoutes = Router();
-
-// ---------------------------------------------------------------------------
-// Constantes e helpers
-// ---------------------------------------------------------------------------
+// constantes e helpers
 
 // texto ausente = undefined, null, nao-string ou string vazia/so espacos
 const textoAusente = (valor: unknown): boolean =>
@@ -59,5 +54,3 @@ presencasRoutes.post(
     res.status(STATUS_HTTP_DO_ERRO[resultado]).json({ sucesso: false, erro: resultado });
   }
 );
-
-module.exports = presencasRoutes;
