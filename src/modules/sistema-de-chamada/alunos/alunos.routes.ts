@@ -5,6 +5,7 @@ import type {
   IAtualizarHistoricoBody,
   IAtualizarTurnoBody,
   ICriarAlunoBody,
+  ICriarAlunoResponse,
   IErroResponse,
   IGetAlunosQuery,
   IRaParams,
@@ -13,11 +14,18 @@ import type {
   StatusAluno,
   StatusAlunoQuery,
   Turno,
-} from "./alunos.types";
+} from "./alunos.types.js";
+import {
+  atualizarHistoricoAluno,
+  atualizarTurnoAluno,
+  criarAluno,
+  listarAlunos,
+  reativarMatricula,
+} from "./alunos.repository.js";
 
 export const alunosRoutes = Router();
 
-// constantes e helpers
+// xonstantes e helpers
 
 const TURNOS: readonly string[] = ["Vespertino", "Noturno"];
 const STATUS_ALUNO: readonly string[] = [
@@ -27,17 +35,10 @@ const STATUS_ALUNO: readonly string[] = [
   "Evadido",
 ];
 const STATUS_PRESENCA: readonly string[] = ["Presente", "Justificado", "Falta"];
-
-// traduz o valor da query string (?status=...) para o status que o aluno tem
-const STATUS_QUERY_PARA_STATUS: Record<StatusAlunoQuery, StatusAluno> = {
-  regular: "Regular",
-  emAtencao: "Atenção",
-  riscoEvasao: "Risco de evasão",
-};
+const STATUS_QUERY: readonly string[] = ["regular", "emAtencao", "riscoEvasao"];
 
 const ehStatusQuery = (valor: unknown): valor is StatusAlunoQuery =>
-  typeof valor === "string" &&
-  Object.prototype.hasOwnProperty.call(STATUS_QUERY_PARA_STATUS, valor);
+  typeof valor === "string" && STATUS_QUERY.includes(valor);
 
 const ehTurno = (valor: unknown): valor is Turno =>
   typeof valor === "string" && TURNOS.includes(valor);
@@ -45,222 +46,131 @@ const ehTurno = (valor: unknown): valor is Turno =>
 const ehStatusAluno = (valor: unknown): valor is StatusAluno =>
   typeof valor === "string" && STATUS_ALUNO.includes(valor);
 
-// texto ausente = undefined, null, nao-string ou string vazia/so espacos
 const textoAusente = (valor: unknown): boolean =>
   typeof valor !== "string" || valor.trim() === "";
 
-// dados mockados
+const ehDataValida = (valor: string): boolean => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(valor)) return false;
+  const [ano, mes, dia] = valor.split("-").map(Number) as [number, number, number];
+  const data = new Date(Date.UTC(ano, mes - 1, dia));
+  return (
+    data.getUTCFullYear() === ano &&
+    data.getUTCMonth() === mes - 1 &&
+    data.getUTCDate() === dia
+  );
+};
 
-const alunosMock: IAlunoResponse[] = [
-  {
-    ra: "202601001",
-    nome: "Ana Santos",
-    frequencia: 85,
-    status: "Regular",
-    faltasConsecutivas: 0,
-    faltasNaSemana: 0,
-  },
-  {
-    ra: "202601013",
-    nome: "Beatriz Silva",
-    frequencia: 73,
-    status: "Atenção",
-    faltasConsecutivas: 2,
-    faltasNaSemana: 2,
-  },
-  {
-    ra: "202601005",
-    nome: "Marcos Pereira",
-    frequencia: 90,
-    status: "Regular",
-    faltasConsecutivas: 1,
-    faltasNaSemana: 3,
-  },
-  {
-    ra: "202601020",
-    nome: "Diego Souza",
-    frequencia: 68,
-    status: "Risco de evasão",
-    faltasConsecutivas: 1,
-    faltasNaSemana: 1,
-  },
-  {
-    ra: "202501007",
-    nome: "Fernanda Lima",
-    frequencia: 28,
-    status: "Evadido",
-    faltasConsecutivas: 5,
-    faltasNaSemana: 0,
-  },
-];
-
-// matriculas ja existentes (ra + data de ingresso), usado para detectar MATRICULA_REPETIDA
-const matriculasMock: { ra: string; dataIngresso: string }[] = [
-  { ra: "202601001", dataIngresso: "2026-02-01" },
-  { ra: "202601013", dataIngresso: "2026-02-01" },
-];
-
-const alunoExiste = (ra: string): boolean =>
-  alunosMock.some((a) => a.ra === ra);
-
-// ---------------------------------------------------------------------------
 // GET /api/alunos
-// ---------------------------------------------------------------------------
 
 alunosRoutes.get(
   "/",
-  (
+  async (
     req: Request<{}, IAlunoResponse[] | IErroResponse, any, IGetAlunosQuery>,
     res: Response<IAlunoResponse[] | IErroResponse>,
   ) => {
-    try {
-      const { status, evadidos, ordem } = req.query as Record<string, unknown>;
+    // erros do banco nao precisam de try/catch: o Express 5 os repassa ao middleware central
+    const { status, evadidos, ordem } = req.query as Record<string, unknown>;
 
-      const statusInvalido = status !== undefined && !ehStatusQuery(status);
-      const evadidosInvalido =
-        evadidos !== undefined && evadidos !== "true" && evadidos !== "false";
-      const ordemInvalida = ordem !== undefined && ordem !== "faltasSemanaDesc";
-      if (statusInvalido || evadidosInvalido || ordemInvalida) {
-        return res
-          .status(400)
-          .json({ sucesso: false, erro: "PARAMETROS_INVALIDOS" });
-      }
-
-      let alunos = alunosMock.filter((a) =>
-        evadidos === "true" ? a.status === "Evadido" : a.status !== "Evadido",
-      );
-
-      if (ehStatusQuery(status)) {
-        const statusAlvo = STATUS_QUERY_PARA_STATUS[status];
-        alunos = alunos.filter((a) => a.status === statusAlvo);
-      }
-
-      // aba "Faltas na Semana": mais faltas no topo
-      if (ordem === "faltasSemanaDesc") {
-        alunos = [...alunos].sort(
-          (a, b) => b.faltasNaSemana - a.faltasNaSemana,
-        );
-      }
-
-      return res.json(alunos);
-    } catch {
-      return res
-        .status(500)
-        .json({ sucesso: false, erro: "ERRO_INTERNO_SERVIDOR" });
+    const statusInvalido = status !== undefined && !ehStatusQuery(status);
+    const evadidosInvalido =
+      evadidos !== undefined && evadidos !== "true" && evadidos !== "false";
+    const ordemInvalida = ordem !== undefined && ordem !== "faltasSemanaDesc";
+    if (statusInvalido || evadidosInvalido || ordemInvalida) {
+      res.status(400).json({ sucesso: false, erro: "PARAMETROS_INVALIDOS" });
+      return;
     }
+
+    const alunos = await listarAlunos({
+      status: ehStatusQuery(status) ? status : undefined,
+      evadidos: evadidos === "true",
+      ordem: ordem === "faltasSemanaDesc" ? "faltasSemanaDesc" : undefined,
+    });
+    res.json(alunos);
   },
 );
 
-// ---------------------------------------------------------------------------
 // POST /api/alunos
-// ---------------------------------------------------------------------------
 
 alunosRoutes.post(
   "/",
-  (
-    req: Request<{}, RespostaPadrao, Partial<ICriarAlunoBody>>,
-    res: Response<RespostaPadrao>,
+  async (
+    req: Request<{}, RespostaPadrao | ICriarAlunoResponse, Partial<ICriarAlunoBody>>,
+    res: Response<RespostaPadrao | ICriarAlunoResponse>,
   ) => {
-    const { ra, nome, userid, email, identidade, turno, dataIngresso } =
-      req.body ?? {};
+    const { ra, nome, email, identidade, turno, dataIngresso } = req.body ?? {};
 
-    const camposObrigatorios = [
-      ra,
-      nome,
-      userid,
-      email,
-      identidade,
-      turno,
-      dataIngresso,
-    ];
+    const camposObrigatorios = [ra, nome, email, identidade, turno, dataIngresso];
     if (camposObrigatorios.some(textoAusente)) {
-      return res
-        .status(400)
-        .json({ sucesso: false, erro: "DADOS_OBRIGATORIOS_AUSENTES" });
+      res.status(400).json({ sucesso: false, erro: "DADOS_OBRIGATORIOS_AUSENTES" });
+      return;
     }
 
     if (!ehTurno(turno)) {
-      return res.status(400).json({ sucesso: false, erro: "TURNO_INVALIDO" });
+      res.status(400).json({ sucesso: false, erro: "TURNO_INVALIDO" });
+      return;
     }
 
-    // aluno reentrante mantem o RA, entao o que nao pode repetir eh a data da matricula
-    const matriculaRepetida = matriculasMock.some(
-      (m) => m.ra === ra && m.dataIngresso === dataIngresso,
-    );
-    if (matriculaRepetida) {
-      return res
-        .status(409)
-        .json({ sucesso: false, erro: "MATRICULA_REPETIDA" });
+    if (!ehDataValida((dataIngresso as string).trim())) {
+      res.status(400).json({ sucesso: false, erro: "DATA_INVALIDA" });
+      return;
     }
 
-    matriculasMock.push({
-      ra: ra as string,
-      dataIngresso: dataIngresso as string,
+    const resultado = await criarAluno({
+      ra: (ra as string).trim(),
+      nome: (nome as string).trim(),
+      email: (email as string).trim().toLowerCase(),
+      identidade: (identidade as string).trim(),
+      turno,
+      dataIngresso: (dataIngresso as string).trim(),
     });
-    if (!alunoExiste(ra as string)) {
-      alunosMock.push({
-        ra: ra as string,
-        nome: nome as string,
-        frequencia: 100,
-        status: "Regular",
-        faltasConsecutivas: 0,
-        faltasNaSemana: 0,
-      });
+
+    if (!resultado.ok) {
+      res.status(409).json({ sucesso: false, erro: resultado.erro });
+      return;
     }
 
-    return res.status(201).json({ sucesso: true });
+    res.status(201).json({ sucesso: true, nupe: resultado.nupe });
   },
 );
 
-// ---------------------------------------------------------------------------
 // PATCH /api/alunos/:ra/turno
-// ---------------------------------------------------------------------------
 
 alunosRoutes.patch(
   "/:ra/turno",
-  (
+  async (
     req: Request<IRaParams, RespostaPadrao, Partial<IAtualizarTurnoBody>>,
     res: Response<RespostaPadrao>,
   ) => {
-    const { ra } = req.params;
-
-    if (!alunoExiste(ra)) {
-      return res
-        .status(404)
-        .json({ sucesso: false, erro: "ALUNO_NAO_ENCONTRADO" });
+    const novoTurno = req.body?.novoTurno;
+    if (!ehTurno(novoTurno)) {
+      res.status(400).json({ sucesso: false, erro: "TURNO_INVALIDO" });
+      return;
     }
 
-    if (!ehTurno(req.body?.novoTurno)) {
-      return res.status(400).json({ sucesso: false, erro: "TURNO_INVALIDO" });
+    const resultado = await atualizarTurnoAluno(req.params.ra, novoTurno);
+    if (resultado === "ALUNO_NAO_ENCONTRADO") {
+      res.status(404).json({ sucesso: false, erro: "ALUNO_NAO_ENCONTRADO" });
+      return;
     }
 
-    return res.json({ sucesso: true });
+    res.json({ sucesso: true });
   },
 );
 
-// ---------------------------------------------------------------------------
 // PATCH /api/alunos/:ra/historico
-// ---------------------------------------------------------------------------
 
 alunosRoutes.patch(
   "/:ra/historico",
-  (
+  async (
     req: Request<IRaParams, RespostaPadrao, Partial<IAtualizarHistoricoBody>>,
     res: Response<RespostaPadrao>,
   ) => {
-    const { ra } = req.params;
-
-    if (!alunoExiste(ra)) {
-      return res
-        .status(404)
-        .json({ sucesso: false, erro: "ALUNO_NAO_ENCONTRADO" });
-    }
-
     const { status, mes, ano, historico } = req.body ?? {};
 
     const mesValido =
       Number.isInteger(mes) && (mes as number) >= 1 && (mes as number) <= 12;
-    const anoValido = Number.isInteger(ano) && (ano as number) > 0;
+    const anoValido =
+      Number.isInteger(ano) && (ano as number) > 0 && (ano as number) <= 9999;
 
     let historicoValido = Array.isArray(historico) && historico.length > 0;
     if (historicoValido && mesValido && anoValido) {
@@ -280,45 +190,59 @@ alunosRoutes.patch(
       });
     }
 
-    if (
-      !ehStatusAluno(status) ||
-      !mesValido ||
-      !anoValido ||
-      !historicoValido
-    ) {
-      return res
+    if (!ehStatusAluno(status) || !mesValido || !anoValido || !historicoValido) {
+      res
         .status(400)
         .json({ sucesso: false, erro: "DADOS_ATUALIZACAO_INVALIDOS" });
+      return;
     }
 
-    return res.json({ sucesso: true });
+    const resultado = await atualizarHistoricoAluno(req.params.ra, {
+      status,
+      mes: mes as number,
+      ano: ano as number,
+      historico: historico as IAtualizarHistoricoBody["historico"],
+    });
+
+    if (resultado === "ALUNO_NAO_ENCONTRADO") {
+      res.status(404).json({ sucesso: false, erro: "ALUNO_NAO_ENCONTRADO" });
+      return;
+    }
+    if (resultado === "DIA_NAO_LETIVO") {
+      res.status(409).json({ sucesso: false, erro: "DIA_NAO_LETIVO" });
+      return;
+    }
+
+    res.json({ sucesso: true });
   },
 );
 
-// ---------------------------------------------------------------------------
 // PATCH /api/alunos/:ra/matricula/reativar
-// ---------------------------------------------------------------------------
 
 alunosRoutes.patch(
   "/:ra/matricula/reativar",
-  (
+  async (
     req: Request<IRaParams, RespostaPadrao, Partial<IReativarMatriculaBody>>,
     res: Response<RespostaPadrao>,
   ) => {
-    const { ra } = req.params;
-
-    if (!alunoExiste(ra)) {
-      return res
-        .status(404)
-        .json({ sucesso: false, erro: "ALUNO_NAO_ENCONTRADO" });
-    }
-
     if (!ehStatusAluno(req.body?.status)) {
-      return res
+      res
         .status(400)
         .json({ sucesso: false, erro: "DADOS_ATUALIZACAO_INVALIDOS" });
+      return;
     }
 
-    return res.json({ sucesso: true });
+    const resultado = await reativarMatricula(req.params.ra);
+
+    if (resultado === "ALUNO_NAO_ENCONTRADO") {
+      res.status(404).json({ sucesso: false, erro: "ALUNO_NAO_ENCONTRADO" });
+      return;
+    }
+    if (resultado !== "REATIVADA") {
+      res.status(409).json({ sucesso: false, erro: resultado });
+      return;
+    }
+
+    res.json({ sucesso: true });
   },
 );
