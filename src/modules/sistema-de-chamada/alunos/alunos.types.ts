@@ -3,7 +3,7 @@ export type Turno = "Vespertino" | "Noturno";
 export type StatusAluno = "Regular" | "Atenção" | "Risco de evasão" | "Evadido";
 export type StatusPresenca = "Presente" | "Justificado" | "Falta";
 
-// define exatamente o que a rota GET devolve
+// define o que a rota GET devolve
 export interface IAlunoResponse {
   ra: string;
   nome: string;
@@ -30,10 +30,10 @@ export interface IRaParams {
 }
 
 // define o que precisa vir no body do POST /api/alunos
+// (o usuario eh criado a partir de nome/email; nao se envia mais o userid)
 export interface ICriarAlunoBody {
   ra: string;
   nome: string;
-  userid: string;
   email: string;
   identidade: string;
   turno: Turno;
@@ -72,7 +72,13 @@ export type ErroAlunoCodigo =
   | "MATRICULA_REPETIDA"
   | "ALUNO_NAO_ENCONTRADO"
   | "TURNO_INVALIDO"
-  | "DADOS_ATUALIZACAO_INVALIDOS";
+  | "DADOS_ATUALIZACAO_INVALIDOS"
+  | "DATA_INVALIDA"
+  | "DIA_NAO_LETIVO"
+  | "EMAIL_JA_CADASTRADO"
+  | "IDENTIDADE_JA_CADASTRADA"
+  | "MATRICULA_ATIVA_EXISTENTE"
+  | "MATRICULA_NAO_EVADIDA";
 
 // formatos padrao de resposta
 export interface ISucessoResponse {
@@ -84,4 +90,30 @@ export interface IErroResponse {
   erro: ErroAlunoCodigo;
 }
 
+// resposta do POST /api/alunos: alem do sucesso, devolve o nupe do aluno
+export interface ICriarAlunoResponse {
+  sucesso: true;
+  nupe: number;
+}
+
 export type RespostaPadrao = ISucessoResponse | IErroResponse;
+
+// resultados dos repositories
+type ErroDeRepository = Exclude<
+  ErroAlunoCodigo,
+  "ERRO_INTERNO_SERVIDOR" | "PARAMETROS_INVALIDOS" | "DADOS_OBRIGATORIOS_AUSENTES" | "TURNO_INVALIDO" | "DADOS_ATUALIZACAO_INVALIDOS" | "DATA_INVALIDA"
+>;
+
+export type ResultadoCriacaoAluno =
+  | { ok: true; nupe: number }
+  | { ok: false; erro: Extract<ErroDeRepository, "MATRICULA_REPETIDA" | "MATRICULA_ATIVA_EXISTENTE" | "EMAIL_JA_CADASTRADO" | "IDENTIDADE_JA_CADASTRADA"> };
+
+export type ResultadoAtualizacaoAluno = "ATUALIZADO" | "ALUNO_NAO_ENCONTRADO";
+
+export type ResultadoHistoricoAluno = "ATUALIZADO" | "ALUNO_NAO_ENCONTRADO" | "DIA_NAO_LETIVO";
+
+export type ResultadoReativacao =
+  | "REATIVADA"
+  | "ALUNO_NAO_ENCONTRADO"
+  | "MATRICULA_NAO_EVADIDA"
+  | "MATRICULA_REPETIDA";
