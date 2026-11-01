@@ -32,7 +32,7 @@ git clone https://github.com/cursinhoeachusp/corujao
 Navegue até o diretório que acabou de ser criado:
 
 ```bash
-cd src
+cd corujao
 ```
 
 ### Passo C: Configurar as variáveis de ambiente
@@ -64,8 +64,11 @@ DB_APP_PASSWORD=app
 Na raiz do projeto, rode:
 
 ```bash
-docker compose up --build
+docker compose -f compose.yaml -f compose.local.yaml up --build
 ```
+
+O arquivo `compose.local.yaml` serve para expor as portas 3000 no host local, sem ela não conseguimos acessar.
+A versão de produção irá rodar apenas `docker compose up --build` pois a rede dele será gerenciado pelo Caddy.
 
 Isso sobe três serviços:
 
@@ -83,7 +86,7 @@ No Adminer, entre com: sistema **PostgreSQL**, servidor `atenadados`, usuário `
 
 ```bash
 docker compose down -v
-docker compose up --build
+docker compose -f compose.yaml -f compose.local.yaml up --build
 ```
 
 Depois de instalar ou atualizar dependências (`package.json`), use sempre `--build` para a imagem ser reconstruída.
@@ -99,7 +102,7 @@ Depois de instalar ou atualizar dependências (`package.json`), use sempre `--bu
    ```
 2. Suba só o banco:
    ```bash
-   docker compose up atenadados
+   docker compose -f compose.yaml -f compose.local.yaml up atenadados
    ```
 3. No seu `.env`, acrescente:
    ```env
