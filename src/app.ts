@@ -23,7 +23,7 @@ app.use("/api/presencas", presencasRoutes);
 app.use("/api/estatisticas", estatisticasRoutes);
 app.use("/api/biblioteca/livros", livrosRoutes);
 app.use("/api/biblioteca/exemplares", exemplaresRoutes);
-app.use(
+/* app.use(
   (
     err: Error & { status?: number },
     _req: express.Request,
@@ -40,7 +40,7 @@ app.use(
           : "Erro interno. Verificar logs.",
       );
   },
-);
+); */
 
 // middleware central de erros, deve vir sempre depois de todas as rotas
 app.use(tratarErros);
