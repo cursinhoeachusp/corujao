@@ -1,6 +1,6 @@
-// Enums recomendados para garantir maior segurança de tipos nos status
-export type StatusMatricula = 'Ativo' | 'Inativo' | 'Trancado' | 'Concluido' | string;
-export type StatusPresenca = 'Presente' | 'Falta' | 'FaltaJustificada' | string;
+// Status estritos exigidos pelo contrato da API
+export type StatusMatricula = 'Regular' | 'Atenção' | 'Risco de evasão' | 'Evadido';
+export type StatusPresenca = 'Presente' | 'Justificado' | 'Falta';
 
 // 1. Resposta Resumida
 export interface RespostaResumidaFrequencia {
@@ -9,14 +9,14 @@ export interface RespostaResumidaFrequencia {
   totalFaltas: number;
   diasGarantidos: number;
   totalDiasEsperados: number;
-  totalFaltasJustificadas: number; // Nota: corrigido erro de digitação para Justificadas
+  totalFaltasJustificadas: number;
   faltasConsecutivas: number;
   statusMatricula: StatusMatricula;
 }
 
-// Sub-interface para o item do calendário na resposta detalhada
+// Item do calendário para a visão detalhada
 export interface ItemCalendarioFrequencia {
-  data: string; // Formato ISO (ex: "2026-11-02") ou Date
+  data: string;
   statusPresenca: StatusPresenca;
 }
 
@@ -24,4 +24,15 @@ export interface ItemCalendarioFrequencia {
 export interface RespostaDetalhadaFrequencia {
   ra: string;
   calendario: ItemCalendarioFrequencia[];
+}
+
+// Tipos auxiliares para a rota
+export interface FrequenciaQuery {
+  view?: string;
+  mes?: string;
+  ano?: string;
+}
+
+export interface FrequenciaParams {
+  ra: string;
 }

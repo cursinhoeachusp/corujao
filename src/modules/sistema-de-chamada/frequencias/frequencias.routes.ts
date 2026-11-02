@@ -1,73 +1,51 @@
-import { Router, Request, Response } from 'express';
+import { 
+  RespostaResumidaFrequencia, 
+  RespostaDetalhadaFrequencia 
+} from './frequencias.types.js';
 
-// Tipagens (ajuste as importações/interfaces conforme o seu arquivo de tipos)
-export type ViewType = 'resumida' | 'detalhada';
-
-export interface FrequenciaResumida {
-  ra: string;
-  totalPresencas: number;
-  totalFaltas: number;
-  percentualPresenca: number;
-}
-
-export interface DetalheFrequencia {
-  data: string;
-  disciplina: string;
-  presente: boolean;
-}
-
-export interface FrequenciaDetalhada {
-  ra: string;
-  historico: DetalheFrequencia[];
-}
-
-export type FrequenciaResponse = FrequenciaResumida | FrequenciaDetalhada;
-
-// Roteador
-const frequenciasRoutes = Router();
-
-// Interface para a query string
-interface FrequenciaQuery {
-  view?: ViewType;
-}
-
-// Interface para os parâmetros da URL
-interface FrequenciaParams {
-  ra: string;
-}
-
-frequenciasRoutes.get(
-  '/:ra',
-  (
-    req: Request<FrequenciaParams, any, any, FrequenciaQuery>,
-    res: Response<FrequenciaResponse | { erro: string }>
-  ) => {
-    const { ra } = req.params;
-    const { view } = req.query;
-
-    if (view === 'detalhada') {
-      const mockDetalhado: FrequenciaDetalhada = {
-        ra,
-        historico: [
-          { data: '2026-03-01', disciplina: 'Algoritmos', presente: true },
-          { data: '2026-03-02', disciplina: 'Estrutura de Dados', presente: false },
-          { data: '2026-03-03', disciplina: 'Banco de Dados', presente: true },
-        ],
-      };
-
-      return res.status(200).json(mockDetalhado);
-    }
-
-    // Default: view === 'resumida' (ou quando nenhuma view é informada)
-    const mockResumido: FrequenciaResumida = {
-      ra,
-      totalPresencas: 18,
-      totalFaltas: 2,
-      percentualPresenca: 90.0,
-    };
-
-    return res.status(200).json(mockResumido);
+export async function buscarFrequenciaResumidaRepo(ra: string): Promise<RespostaResumidaFrequencia | null> {
+  if (ra === '000000000') {
+    return null;
   }
-);
 
-export { frequenciasRoutes };
+  return {
+    ra,
+    frequencia: 90.0,
+    totalFaltas: 2,
+    diasGarantidos: 18,
+    totalDiasEsperados: 20,
+    totalFaltasJustificadas: 1,
+    faltasConsecutivas: 0,
+    statusMatricula: 'Regular',
+  };
+}
+
+export async function buscarFrequenciaDetalhadaRepo(
+  ra: string, 
+  mes?: number, 
+  ano?: number
+): Promise<RespostaDetalhadaFrequencia | null> {
+  if (ra === '000000000') {
+    return null;
+  }
+
+  let calendarioMock = [
+    { data: '2026-03-01', statusPresenca: 'Presente' as const },
+    { data: '2026-03-02', statusPresenca: 'Falta' as const },
+    { data: '2026-03-03', statusPresenca: 'Justificado' as const },
+  ];
+
+  if (mes || ano) {
+    calendarioMock = calendarioMock.filter(item => {
+      const dataObj = new Date(item.data);
+      const bateuMes = mes ? dataObj.getUTCMonth() + 1 === mes : true;
+      const bateuAno = ano ? dataObj.getUTCFullYear() === ano : true;
+      return bateuMes && bateuAno;
+    });
+  }
+
+  return {
+    ra,
+    calendario: calendarioMock,
+  };
+}
