@@ -1,4 +1,5 @@
 import { pool } from "../../../config/db.js";
+import { nivelamentoValeParaIngresso } from "../dias-letivos/dias-letivos.regras.js";
 import type {
   IAlunoResponse,
   IAtualizarHistoricoBody,
@@ -19,10 +20,15 @@ import type {
 //   Aluno reentrante mantem o RA e ganha uma nova matricula.
 // - Matricula com data_conclusao nao aparece na listagem (nao eh ativa nem evadida).
 //
-// FREQUENCIA, FALTAS E STATUS 
+// FREQUENCIA, FALTAS E STATUS (o banco nao guarda isso: eh calculado)
+// (regras conforme o levantamento de requisitos do projeto)
 // - Contam os dias letivos com status normal/nivelamento, no turno da matricula, desde o
 //   ingresso ate ontem (ou ate a data de evasao). O dia de hoje so entra se o aluno ja tem
 //   presenca registrada nele (a aula de hoje ainda pode nao ter acontecido).
+// - Dia de nivelamento so conta para o aluno que entrou no mesmo semestre da semana de
+//   nivelamento (a de inicio de ano vale para quem entra no 1o semestre; a de meio de ano,
+//   para quem entra no 2o). Para os demais eh dia nao letivo. Semestre: meses 1-6 = 1o, 7-12 = 2o.
+// - Dia cancelado ou feriado nao entra na conta (equivale a "falta justificada para todos").
 // - Presenca com status 'presente' ou 'justificado' conta como comparecimento.
 //   Dia sem registro de presenca, ou com status 'falta', conta como falta.
 // - Troca de turno: o banco nao guarda a data da troca, entao ela eh inferida. Os dias do turno
@@ -33,15 +39,21 @@ import type {
 // - faltasNaSemana: faltas desde a segunda-feira da semana atual.
 // - faltasConsecutivas: faltas seguidas, contadas do dia letivo mais recente para tras.
 // - frequencia: percentual inteiro. Sem nenhum dia letivo ainda = 100.
-// - status: Evadido (matricula com data_evasao) > Risco de evasao > Atencao > Regular,
-//   conforme os limites abaixo.
+// - status (um so por aluno, nesta ordem de prioridade):
+//     Evadido          matricula com data_evasao. Eh decisao do pedagogico (o levantamento fala em
+//                      "abaixo de 30% ou 35%", mas diz que o criterio final eh o PED), entao nao eh
+//                      calculado automaticamente.
+//     Risco de evasao  frequencia abaixo de 75%
+//     Atencao          mais de 3 faltas consecutivas nao justificadas (4 ou mais)
+//     Regular          frequencia de 75% ou mais
+//   Se o aluno se enquadra em Risco e em Atencao ao mesmo tempo, vale Risco de evasao
+//   (o levantamento nao define esse caso).
 
-const FREQUENCIA_RISCO_EVASAO = 70; // abaixo disso
-const FREQUENCIA_ATENCAO = 75; // abaixo disso
-const FALTAS_CONSECUTIVAS_RISCO_EVASAO = 3; // a partir de
-const FALTAS_CONSECUTIVAS_ATENCAO = 2; // a partir de
+const FREQUENCIA_MINIMA = 75; // abaixo disso = Risco de evasao
+const FALTAS_CONSECUTIVAS_ATENCAO = 4; // a partir de (mais de 3) = Atencao
 
-// presenca que conta como comparecimento
+// conversao do status de presenca da API para o valor gravado no banco
+// quais contam como comparecimento (presente e justificado) eh definido na query de listagem
 const STATUS_PRESENCA_PARA_BANCO = {
   Presente: "presente",
   Justificado: "justificado",
@@ -65,6 +77,7 @@ const LISTAR_ALUNOS = `
   ),
   matriculas_listadas AS (
     SELECT m.*,
+           COALESCE(m.data_ingresso, m.criado_em::date) AS ingresso,
            GREATEST(
              COALESCE(m.data_ingresso, m.criado_em::date),
              COALESCE(
@@ -84,8 +97,11 @@ const LISTAR_ALUNOS = `
     CROSS JOIN hoje h
     JOIN atenadados.dias_letivos d
       ON lower(d.status) IN ('normal', 'nivelamento')
-     AND d.data >= COALESCE(m.data_ingresso, m.criado_em::date)
+     AND d.data >= m.ingresso
      AND d.data <= COALESCE(m.data_evasao, h.d)
+     AND (lower(d.status) <> 'nivelamento'
+          OR (EXTRACT(YEAR FROM d.data) = EXTRACT(YEAR FROM m.ingresso)
+              AND (EXTRACT(MONTH FROM d.data) > 6) = (EXTRACT(MONTH FROM m.ingresso) > 6)))
     LEFT JOIN atenadados.presencas p
       ON p.id_dia_letivo = d.id AND p.id_matricula = m.id
     WHERE (lower(d.turno) = lower(m.turno) AND d.data < h.d AND d.data >= m.inicio_turno)
@@ -124,8 +140,9 @@ const BUSCAR_ALUNO_POR_RA = `
   SELECT id FROM atenadados.alunos WHERE ra = $1
 `;
 
+// matricula mais recente do aluno, qualquer que seja o estado
 const BUSCAR_MATRICULA_ATUAL = `
-  SELECT id, turno, data_evasao, data_conclusao
+  SELECT id, turno, data_evasao, data_conclusao, data_ingresso::text AS data_ingresso
   FROM atenadados.matriculas
   WHERE id_aluno = $1
   ORDER BY data_ingresso DESC NULLS LAST
@@ -160,7 +177,6 @@ const BUSCAR_NUPE_DO_ALUNO = `
   WHERE a.id = $1
 `;
 
-// so a matricula atual e ativa muda de turno; o id vem da busca feita antes
 const ATUALIZAR_TURNO = `
   UPDATE atenadados.matriculas SET turno = $2 WHERE id = $1
 `;
@@ -194,24 +210,15 @@ const INSERIR_MATRICULA_REATIVADA = `
 
 // helpers
 
+// recebe a frequencia exata (nao arredondada)
 function calcularStatus(
   evadido: boolean,
-  frequencia: number,
+  frequenciaExata: number,
   faltasConsecutivas: number,
 ): StatusAluno {
   if (evadido) return "Evadido";
-  if (
-    frequencia < FREQUENCIA_RISCO_EVASAO ||
-    faltasConsecutivas >= FALTAS_CONSECUTIVAS_RISCO_EVASAO
-  ) {
-    return "Risco de evasão";
-  }
-  if (
-    frequencia < FREQUENCIA_ATENCAO ||
-    faltasConsecutivas >= FALTAS_CONSECUTIVAS_ATENCAO
-  ) {
-    return "Atenção";
-  }
+  if (frequenciaExata < FREQUENCIA_MINIMA) return "Risco de evasão";
+  if (faltasConsecutivas >= FALTAS_CONSECUTIVAS_ATENCAO) return "Atenção";
   return "Regular";
 }
 
@@ -221,12 +228,10 @@ const STATUS_QUERY_PARA_STATUS: Record<StatusAlunoQuery, StatusAluno> = {
   riscoEvasao: "Risco de evasão",
 };
 
-// nome da constraint violada (erro 23505 do Postgres), ou undefined se for outro erro
 function constraintViolada(erro: unknown): string | undefined {
   const e = erro as { code?: string; constraint?: string } | null;
   return e?.code === "23505" ? e.constraint : undefined;
 }
-
 
 export interface FiltrosListagemAlunos {
   status?: StatusAlunoQuery | undefined;
@@ -234,19 +239,20 @@ export interface FiltrosListagemAlunos {
   ordem?: "faltasSemanaDesc" | undefined;
 }
 
+// lista os alunos. por padrao so os ativos; evadidos: true lista so os evadidos
 export async function listarAlunos(
   filtros: FiltrosListagemAlunos = {},
 ): Promise<IAlunoResponse[]> {
   const { rows } = await pool.query(LISTAR_ALUNOS, [filtros.evadidos === true]);
 
   let alunos: IAlunoResponse[] = rows.map((linha: any) => {
-    const frequencia =
-      linha.total === 0 ? 100 : Math.round((100 * linha.presentes) / linha.total);
+    const frequenciaExata =
+      linha.total === 0 ? 100 : (100 * linha.presentes) / linha.total;
     return {
       ra: linha.ra,
       nome: linha.nome,
-      frequencia,
-      status: calcularStatus(linha.evadido, frequencia, linha.faltas_consecutivas),
+      frequencia: Math.round(frequenciaExata),
+      status: calcularStatus(linha.evadido, frequenciaExata, linha.faltas_consecutivas),
       faltasConsecutivas: linha.faltas_consecutivas,
       faltasNaSemana: linha.faltas_semana,
     };
@@ -267,9 +273,9 @@ export async function listarAlunos(
 }
 
 // cria a matricula de um aluno.
-// - RA novo: cria usuario (nome/email), perfil 'aluno', aluno (identidade/RA) e matricula
+// - RA novo: cria usuario (nome/email), perfil 'aluno', aluno (identidade/RA) e matricula.
 // - RA existente (reentrante): reaproveita o aluno e so cria a nova matricula; nome, email
-//   e identidade enviados sao ignorados. Nao permite se ja existe matricula ativa
+//   e identidade enviados sao ignorados. Nao permite se ja existe matricula ativa.
 export async function criarAluno(
   dados: Omit<ICriarAlunoBody, "userid">,
 ): Promise<ResultadoCriacaoAluno> {
@@ -346,9 +352,10 @@ export async function atualizarTurnoAluno(
   return "ATUALIZADO";
 }
 
-// corrige as presencas de um mes da matricula atual (qualquer estado) do aluno
-// - cada dia do historico vira (ou atualiza) a presenca daquele dia letivo, no turno da matricula
-// - o dia precisa ser um dia letivo normal/nivelamento. Se algum nao for, nada eh gravado
+// corrige as presencas de um mes da matricula atual (qualquer estado) do aluno.
+// - cada dia do historico vira (ou atualiza) a presenca daquele dia letivo, no turno da matricula.
+// - o dia precisa ser um dia letivo normal/nivelamento (nivelamento so do semestre de ingresso do
+//   aluno). se algum nao for, nada eh gravado.
 // - status 'Evadido' marca a matricula como evadida hoje. Os demais status sao calculados
 //   pelo sistema (ver regras no topo) e portanto nao sao gravados.
 export async function atualizarHistoricoAluno(
@@ -386,7 +393,13 @@ export async function atualizarHistoricoAluno(
     const statusDias: string[] = [];
     for (const [dia, status] of porDia) {
       const diaLetivo = diasPorNumero.get(dia);
-      if (!diaLetivo || !["normal", "nivelamento"].includes(diaLetivo.status)) {
+      const dataDoDia = `${dados.ano}-${String(dados.mes).padStart(2, "0")}-${String(dia).padStart(2, "0")}`;
+      if (
+        !diaLetivo ||
+        !["normal", "nivelamento"].includes(diaLetivo.status) ||
+        (diaLetivo.status === "nivelamento" &&
+          !nivelamentoValeParaIngresso(dataDoDia, matricula.data_ingresso))
+      ) {
         await client.query("ROLLBACK");
         return "DIA_NAO_LETIVO";
       }
@@ -407,8 +420,8 @@ export async function atualizarHistoricoAluno(
   }
 }
 
-// reativa um aluno evadido: cria uma nova matricula (ingresso hoje, mesmo turno da anterior)
-// a matricula antiga fica como estava, preservando o historico, e a frequencia recomeca do zero
+// reativa um aluno evadido: cria uma nova matricula (ingresso hoje, mesmo turno da anterior).
+// a matricula antiga fica como estava, preservando o historico, e a frequencia recomeca do zero.
 export async function reativarMatricula(ra: string): Promise<ResultadoReativacao> {
   const { rows: alunos } = await pool.query(BUSCAR_ALUNO_POR_RA, [ra]);
   if (alunos.length === 0) return "ALUNO_NAO_ENCONTRADO";

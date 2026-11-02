@@ -1,20 +1,19 @@
-  import type { IdentificadorAluno, ResultadoRegistroPresenca } from './presencas.types.js';
-
-import db = require('../../../config/db');
-const { pool } = db;
+import { pool } from '../../../config/db.js';
+import { nivelamentoValeParaIngresso } from '../dias-letivos/dias-letivos.regras.js';
+import type { IdentificadorAluno, ResultadoRegistroPresenca } from './presencas.types.js';
 
 // regras que o repository aplica
 //
-// - so registra presenca de aluno com matricula ATIVA (sem data de evasao nem de conclusao).
-// - se o aluno tem varias matriculas (eh reentrante), vale a mais recente.
-// - precisa existir um dia letivo de hoje, no turno da matricula, com status normal ou nivelamento.
-//   dia feriado/cancelado, ou sem dia letivo cadastrado, nao aceita presenca.
-// - uma presenca por matricula por dia letivo
+// - So registra presenca de aluno com matricula ATIVA (sem data de evasao nem de conclusao).
+//   Se o aluno tem varias matriculas (reentrante), vale a mais recente
+// - Precisa existir um dia letivo de hoje, no turno da matricula, com status normal ou nivelamento.
+//   Dia feriado/cancelado, ou sem dia letivo cadastrado, nao aceita presenca. Dia de nivelamento
+//   so vale para o aluno que entrou no mesmo semestre dela (ver ../dias-letivos/dias-letivos.regras.ts).
+// - Uma presenca por matricula por dia letivo
 
-// status de dia letivo que aceitam presenca 
 const STATUS_DIA_QUE_ACEITA_PRESENCA = ['normal', 'nivelamento'];
 
-// normaliza nome para comparar: ignora maiusculas, acentos e espacos repetidos
+// normaliza nome para comparar: ignora maiusculas, acentos e espacos repetidos.
 const COM_ACENTO = 'ÁÀÂÃÄáàâãäÉÈÊËéèêëÍÌÎÏíìîïÓÒÔÕÖóòôõöÚÙÛÜúùûüÇçÑñ';
 const SEM_ACENTO = 'AAAAAaaaaaEEEEeeeeIIIIiiiiOOOOOoooooUUUUuuuuCcNn';
 const normalizar = (expressao: string): string =>
@@ -22,9 +21,8 @@ const normalizar = (expressao: string): string =>
 
 // queries
 
-// uma linha por aluno, com a matricula ativa mais recente
 const BUSCAR_POR_RA = `
-  SELECT DISTINCT ON (a.id) a.id AS id_aluno, m.id AS id_matricula, m.turno
+  SELECT DISTINCT ON (a.id) a.id AS id_aluno, m.id AS id_matricula, m.turno, m.data_ingresso::text AS data_ingresso
   FROM atenadados.alunos a
   JOIN atenadados.matriculas m ON m.id_aluno = a.id
   WHERE a.ra = $1
@@ -34,7 +32,7 @@ const BUSCAR_POR_RA = `
 `;
 
 const BUSCAR_POR_NOME = `
-  SELECT DISTINCT ON (a.id) a.id AS id_aluno, m.id AS id_matricula, m.turno
+  SELECT DISTINCT ON (a.id) a.id AS id_aluno, m.id AS id_matricula, m.turno, m.data_ingresso::text AS data_ingresso
   FROM atenadados.alunos a
   JOIN atenadados.usuarios u ON u.id = a.id_usuario
   JOIN atenadados.matriculas m ON m.id_aluno = a.id
@@ -45,18 +43,18 @@ const BUSCAR_POR_NOME = `
 `;
 
 const BUSCAR_DIA_LETIVO_DE_HOJE = `
-  SELECT id, status
+  SELECT id, status, data::text AS data
   FROM atenadados.dias_letivos
   WHERE data = (now() AT TIME ZONE 'America/Sao_Paulo')::date
     AND lower(turno) = lower($1)
 `;
 
-// rowCount = 0 quando ja existia presenca daquela matricula naquele dia
 const INSERIR_PRESENCA = `
   INSERT INTO atenadados.presencas (id_matricula, id_dia_letivo, status)
   VALUES ($1, $2, 'presente')
   ON CONFLICT (id_matricula, id_dia_letivo) DO NOTHING
 `;
+
 
 // registra a presenca de hoje para o aluno identificado por RA ou por nome
 export async function registrarPresenca(identificador: IdentificadorAluno): Promise<ResultadoRegistroPresenca> {
@@ -71,13 +69,22 @@ export async function registrarPresenca(identificador: IdentificadorAluno): Prom
   // homonimos: nao da para adivinhar quem eh, a pessoa precisa usar o RA
   if (alunos.length > 1) return 'NOME_AMBIGUO';
 
-  const { id_matricula: idMatricula, turno } = alunos[0];
+  const aluno = alunos[0];
+  const { id_matricula: idMatricula, turno, data_ingresso: dataIngresso } = aluno;
 
   // 2. localizar o dia letivo de hoje no turno da matricula
   const { rows: dias } = await pool.query(BUSCAR_DIA_LETIVO_DE_HOJE, [turno]);
   const dia = dias[0];
 
   if (!dia || !STATUS_DIA_QUE_ACEITA_PRESENCA.includes(String(dia.status).toLowerCase())) {
+    return 'DIA_NAO_LETIVO';
+  }
+
+  // semana de nivelamento de outro semestre eh dia nao letivo para este aluno
+  if (
+    String(dia.status).toLowerCase() === 'nivelamento' &&
+    !nivelamentoValeParaIngresso(dia.data, dataIngresso)
+  ) {
     return 'DIA_NAO_LETIVO';
   }
 
