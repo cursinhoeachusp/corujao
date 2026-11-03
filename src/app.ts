@@ -16,6 +16,11 @@ export const app = express();
 // middleware para o express entender json
 app.use(express.json({ limit: "1mb" }));
 
+// rota direta apenas para verificar se o servidor está rodando
+app.get("/health", (_req, res) => {
+  res.status(200).send("OK");
+});
+
 app.use("/api/alunos", alunosRoutes);
 app.use("/api/justificativas", justificativasRoutes);
 app.use("/api/dias-letivos", diasLetivosRoutes);
