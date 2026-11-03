@@ -12,7 +12,22 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      - name: Verificar segredos obrigatórios
+        id: required_secrets
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
+          SERVER_USER: ${{ secrets.SERVER_USER }}
+        run: |
+          if [[ -z "$SSH_PRIVATE_KEY" || -z "$SERVER_HOST" || -z "$SERVER_USER" ]]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "Segredos de deploy ausentes. Pulando deploy."
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Atualizar backend na Oracle
+        if: steps.required_secrets.outputs.configured == 'true'
         env:
           SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
           SERVER_HOST: ${{ secrets.SERVER_HOST }}
