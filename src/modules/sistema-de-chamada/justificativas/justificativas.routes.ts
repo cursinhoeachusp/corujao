@@ -7,6 +7,7 @@ import {
   type IPatchJustificativaParams,
   type IPostJustificativaBody,
 } from "./justificativas.type";
+import { criarJustificativa } from "./justificativas.handler";
 
 export const justificativasRoutes = Router();
 
@@ -107,32 +108,4 @@ justificativasRoutes.patch(
   },
 );
 
-justificativasRoutes.post(
-  "/",
-  async (
-    req: Request<any, any, IPostJustificativaBody, any>,
-    res: Response,
-  ) => {
-    const resultado = postJustificativaSchema.safeParse(req.body);
-    if (!resultado.success) {
-      return res.status(400).json({
-        sucesso: false,
-        erro: "DADOS_OBRIGATORIOS_AUSENTES"
-      })
-    }
-
-
-    try {
-      // TODO: Implementar query real
-
-      // sucesso
-      return res.status(200).json({
-        sucesso: true,
-      });
-    } catch (error) {
-      // TODO: Implementar erro de aluno não encontrado
-      // TODO: Implementar erro de justificativa ja existente
-      // Os dois erros de cima vao ser enviados pelo bd
-    }
-  },
-);
+justificativasRoutes.post("/", criarJustificativa);

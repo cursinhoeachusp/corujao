@@ -3,7 +3,7 @@ import { IPostJustificativaBody } from "./justificativas.type";
 
 export async function postJustificativa(dados: IPostJustificativaBody) {
 return executarTransacao(async (client) => {
-    for (const data of dados.datasFalta) {
+    
         const ID_MATRICULA_TURNO = await client.query(`
           SELECT m.id as id_matricula, m.turno 
           FROM atenadados.matriculas as m
@@ -13,13 +13,24 @@ return executarTransacao(async (client) => {
           LIMIT 1
             `, [dados.ra]);
 
+
+        if (ID_MATRICULA_TURNO.rows.length === 0){
+            throw new Error("ALUNO_NAO_ENCONTRADO");
+        }
+
         const {id_matricula, turno} = ID_MATRICULA_TURNO.rows[0];
-
-
+    
+    
+    
+    for (const data of dados.datasFalta) {
         const ID_DIA_LETIVO = await client.query(`
             SELECT dl.id 
             FROM atenadados.dias_letivos as dl
             WHERE dl.data = $1 AND dl.turno = $2`, [data, turno]);
+
+            if(ID_DIA_LETIVO.rows.length === 0){
+                throw new Error("DIA_LETIVO_NAO_ENCONTRADO")
+            }
 
             const {id_dia_letivo} = ID_DIA_LETIVO.rows[0];
     
@@ -34,7 +45,8 @@ return executarTransacao(async (client) => {
     
             const id_presenca = INSERIR_PRESENCA.rows[0].id
         
-        const INSERIR_JUSTIFICATIVA = await client.query(`
+        // Inserir justificativa
+        await client.query(`
             INSERT INTO atenadados.justificativas(id_presenca, motivo)
             VALUES ($1, $2)
             `,[id_presenca, dados.motivo])
