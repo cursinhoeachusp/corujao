@@ -10,24 +10,21 @@ on:
 jobs:
   Deploy:
     runs-on: ubuntu-latest
+    environment: github-actions
 
     steps:
       - name: Verificar secrets
-        id: required_secrets
         env:
           SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
           SERVER_HOST: ${{ secrets.SERVER_HOST }}
           SERVER_USER: ${{ secrets.SERVER_USER }}
         run: |
           if [[ -z "$SSH_PRIVATE_KEY" || -z "$SERVER_HOST" || -z "$SERVER_USER" ]]; then
-            echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "Segredos de deploy ausentes. Pulando deploy."
-          else
-            echo "configured=true" >> "$GITHUB_OUTPUT"
+            echo "::error::Segredos de deploy ausentes."
+            exit 1
           fi
 
       - name: Atualizar corujao
-        if: steps.required_secrets.outputs.configured == 'true'
         env:
           SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
           SERVER_HOST: ${{ secrets.SERVER_HOST }}
