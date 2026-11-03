@@ -10,6 +10,7 @@ on:
 jobs:
   Deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     environment: github-actions
 
     steps:
@@ -35,6 +36,7 @@ jobs:
           chmod 600 ~/.ssh/deploy_key
           ssh-keyscan -H "$SERVER_HOST" >> ~/.ssh/known_hosts
 
+          echo "Conectando ao servidor..."
           ssh -i ~/.ssh/deploy_key "$SERVER_USER@$SERVER_HOST" << 'EOF'
             set -e
             cd ./corujao
