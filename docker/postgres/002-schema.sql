@@ -116,7 +116,7 @@ CREATE TABLE atenadados.justificativas (
     criado_em timestamptz NOT NULL DEFAULT now(),
     id_presenca uuid UNIQUE NOT NULL REFERENCES atenadados.presencas(id) ON DELETE CASCADE,
     motivo text,
-    status text
+    status text NOT NULL DEFAULT 'pendente'
 );
 
 CREATE TABLE atenadados.inscricoes (

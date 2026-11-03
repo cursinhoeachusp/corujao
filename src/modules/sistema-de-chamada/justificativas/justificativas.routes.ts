@@ -1,10 +1,11 @@
 import type { Request, Response } from "express";
 import { Router } from "express";
-import type {
-  IGetJustificativasQuery,
-  IPatchJustificativaBody,
-  IPatchJustificativaParams,
-  IPostJustificativaBody,
+import {
+  postJustificativaSchema,
+  type IGetJustificativasQuery,
+  type IPatchJustificativaBody,
+  type IPatchJustificativaParams,
+  type IPostJustificativaBody,
 } from "./justificativas.type";
 
 export const justificativasRoutes = Router();
@@ -112,16 +113,16 @@ justificativasRoutes.post(
     req: Request<any, any, IPostJustificativaBody, any>,
     res: Response,
   ) => {
-    const { ra, datasFalta, motivo } = req.body;
+    const resultado = postJustificativaSchema.safeParse(req.body);
+    if (!resultado.success) {
+      return res.status(400).json({
+        sucesso: false,
+        erro: "DADOS_OBRIGATORIOS_AUSENTES"
+      })
+    }
+
 
     try {
-      if (!ra || !datasFalta || !motivo) {
-        return res.status(400).json({
-          sucesso: false,
-          erro: "DADOS_OBRIGATORIOS_AUSENTES",
-        });
-      }
-
       // TODO: Implementar query real
 
       // sucesso
