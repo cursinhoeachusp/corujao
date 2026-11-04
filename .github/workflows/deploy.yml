@@ -1,0 +1,45 @@
+name: Deploy Corujao
+
+run-name: ${{ github.actor }} fez um novo deploy 🚀
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  Deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: github-actions
+
+    steps:
+      - name: Verificar secrets
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
+          SERVER_USER: ${{ secrets.SERVER_USER }}
+        run: |
+          if [[ -z "$SSH_PRIVATE_KEY" || -z "$SERVER_HOST" || -z "$SERVER_USER" ]]; then
+            echo "::error::Segredos de deploy ausentes."
+            exit 1
+          fi
+
+      - name: Atualizar corujao
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
+          SERVER_USER: ${{ secrets.SERVER_USER }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H "$SERVER_HOST" >> ~/.ssh/known_hosts
+
+          echo "Conectando ao servidor..."
+          ssh -i ~/.ssh/deploy_key "$SERVER_USER@$SERVER_HOST" << 'EOF'
+            set -e
+            cd ./corujao
+            git pull --ff-only origin main
+            docker compose up -d --build --no-deps corujao
+          EOF

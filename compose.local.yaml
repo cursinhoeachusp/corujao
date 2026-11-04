@@ -1,0 +1,15 @@
+services:
+  corujao:
+    ports:
+      - "127.0.0.1:3000:3000"
+    networks: !override []
+
+  atenadados:
+    networks: !override []
+
+  adminer:
+    ports:
+      - "127.0.0.1:8080:8080"
+    networks: !override []
+
+networks: !reset []
