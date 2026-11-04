@@ -9,6 +9,7 @@ import { diasLetivosRoutes } from "./modules/sistema-de-chamada/dias-letivos/dia
 import { estatisticasRoutes } from "./modules/sistema-de-chamada/estatisticas/estatisticas.routes.js";
 import { justificativasRoutes } from "./modules/sistema-de-chamada/justificativas/justificativas.routes.js";
 import { presencasRoutes } from "./modules/sistema-de-chamada/presencas/presencas.routes.js";
+import { reservasRoutes } from './modules/biblioteca/reservas/reservas.routes.js';
 import { frequenciasRoutes } from "./modules/sistema-de-chamada/frequencias/frequencias.routes.js";
 
 // Cria uma instância do express
@@ -30,6 +31,7 @@ app.use('/api/frequencias', frequenciasRoutes);
 app.use("/api/estatisticas", estatisticasRoutes);
 app.use("/api/biblioteca/livros", livrosRoutes);
 app.use("/api/biblioteca/exemplares", exemplaresRoutes);
+app.use('/api/biblioteca/reservas', reservasRoutes);
 app.use(
   (
     err: Error & { status?: number },
