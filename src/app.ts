@@ -10,7 +10,8 @@ import { estatisticasRoutes } from "./modules/sistema-de-chamada/estatisticas/es
 import { justificativasRoutes } from "./modules/sistema-de-chamada/justificativas/justificativas.routes.js";
 import { presencasRoutes } from "./modules/sistema-de-chamada/presencas/presencas.routes.js";
 import { reservasRoutes } from './modules/biblioteca/reservas/reservas.routes.js';
-import { frequenciasRoutes } from "./modules/sistema-de-chamada/frequencias/frequencias.routes.js";
+// import { frequenciasRoutes } from "./modules/sistema-de-chamada/frequencias/frequencias.routes.js";
+import { penalidadeRoutes } from './modules/biblioteca/penalidade/penalidade.routes.js';
 
 // Cria uma instância do express
 export const app = express();
@@ -27,11 +28,12 @@ app.use("/api/alunos", alunosRoutes);
 app.use("/api/justificativas", justificativasRoutes);
 app.use("/api/dias-letivos", diasLetivosRoutes);
 app.use("/api/presencas", presencasRoutes);
-app.use('/api/frequencias', frequenciasRoutes);
+// app.use('/api/frequencias', frequenciasRoutes);
 app.use("/api/estatisticas", estatisticasRoutes);
 app.use("/api/biblioteca/livros", livrosRoutes);
 app.use("/api/biblioteca/exemplares", exemplaresRoutes);
 app.use('/api/biblioteca/reservas', reservasRoutes);
+app.use('/api/biblioteca/penalidade', penalidadeRoutes);
 app.use(
   (
     err: Error & { status?: number },
