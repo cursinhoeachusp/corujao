@@ -140,6 +140,13 @@ const BUSCAR_ALUNO_POR_RA = `
   SELECT id FROM atenadados.alunos WHERE ra = $1
 `;
 
+// FOR UPDATE tranca a linha do aluno ate o fim da transacao. Usado em criar matricula de reentrante
+// e em reativar: requisicoes simultaneas para o mesmo aluno passam uma de cada vez, e a segunda ja
+// enxerga a matricula criada pela primeira (sem isso, daria para criar duas matriculas ativas)
+const BUSCAR_ALUNO_POR_RA_TRAVANDO = `
+  SELECT id FROM atenadados.alunos WHERE ra = $1 FOR UPDATE
+`;
+
 // matricula mais recente do aluno, qualquer que seja o estado
 const BUSCAR_MATRICULA_ATUAL = `
   SELECT id, turno, data_evasao, data_conclusao, data_ingresso::text AS data_ingresso
@@ -275,7 +282,8 @@ export async function listarAlunos(
 // cria a matricula de um aluno.
 // - RA novo: cria usuario (nome/email), perfil 'aluno', aluno (identidade/RA) e matricula.
 // - RA existente (reentrante): reaproveita o aluno e so cria a nova matricula; nome, email
-//   e identidade enviados sao ignorados. Nao permite se ja existe matricula ativa.
+//   e identidade enviados sao ignorados. Nao permite se ja existe matricula ativa, nem data de
+//   ingresso anterior a da matricula mais recente (DATA_INVALIDA).
 export async function criarAluno(
   dados: Omit<ICriarAlunoBody, "userid">,
 ): Promise<ResultadoCriacaoAluno> {
@@ -283,7 +291,7 @@ export async function criarAluno(
   try {
     await client.query("BEGIN");
 
-    const { rows: existentes } = await client.query(BUSCAR_ALUNO_POR_RA, [dados.ra]);
+    const { rows: existentes } = await client.query(BUSCAR_ALUNO_POR_RA_TRAVANDO, [dados.ra]);
     let idAluno: string;
     let nupe: string | undefined;
 
@@ -294,6 +302,12 @@ export async function criarAluno(
       if (atual && atual.data_evasao === null && atual.data_conclusao === null) {
         await client.query("ROLLBACK");
         return { ok: false, erro: "MATRICULA_ATIVA_EXISTENTE" };
+      }
+      // a nova matricula precisa ser a mais recente; com ingresso anterior ao da ultima, ela
+      // nao seria reconhecida como a matricula atual do aluno
+      if (atual?.data_ingresso && dados.dataIngresso < atual.data_ingresso) {
+        await client.query("ROLLBACK");
+        return { ok: false, erro: "DATA_INVALIDA" };
       }
       const { rows: nupes } = await client.query(BUSCAR_NUPE_DO_ALUNO, [idAluno]);
       nupe = nupes[0]?.nupe;
@@ -422,22 +436,41 @@ export async function atualizarHistoricoAluno(
 
 // reativa um aluno evadido: cria uma nova matricula (ingresso hoje, mesmo turno da anterior).
 // a matricula antiga fica como estava, preservando o historico, e a frequencia recomeca do zero.
+// em transacao, com a linha do aluno travada: reativar duas vezes (ou junto com uma reentrada pelo
+// POST) nunca deixa duas matriculas ativas.
 export async function reativarMatricula(ra: string): Promise<ResultadoReativacao> {
-  const { rows: alunos } = await pool.query(BUSCAR_ALUNO_POR_RA, [ra]);
-  if (alunos.length === 0) return "ALUNO_NAO_ENCONTRADO";
-
-  const { rows: atuais } = await pool.query(BUSCAR_MATRICULA_ATUAL, [alunos[0].id]);
-  const atual = atuais[0];
-  if (!atual) return "ALUNO_NAO_ENCONTRADO";
-  if (atual.data_evasao === null) return "MATRICULA_NAO_EVADIDA";
-
+  const client = await pool.connect();
   try {
-    await pool.query(INSERIR_MATRICULA_REATIVADA, [alunos[0].id, atual.turno]);
+    await client.query("BEGIN");
+
+    const { rows: alunos } = await client.query(BUSCAR_ALUNO_POR_RA_TRAVANDO, [ra]);
+    if (alunos.length === 0) {
+      await client.query("ROLLBACK");
+      return "ALUNO_NAO_ENCONTRADO";
+    }
+
+    const { rows: atuais } = await client.query(BUSCAR_MATRICULA_ATUAL, [alunos[0].id]);
+    const atual = atuais[0];
+    if (!atual) {
+      await client.query("ROLLBACK");
+      return "ALUNO_NAO_ENCONTRADO";
+    }
+    if (atual.data_evasao === null) {
+      await client.query("ROLLBACK");
+      return "MATRICULA_NAO_EVADIDA";
+    }
+
+    await client.query(INSERIR_MATRICULA_REATIVADA, [alunos[0].id, atual.turno]);
+    await client.query("COMMIT");
+    return "REATIVADA";
   } catch (erro) {
+    await client.query("ROLLBACK").catch(() => {});
+
     if (constraintViolada(erro) === "matriculas_aluno_data_ingresso_key") {
       return "MATRICULA_REPETIDA";
     }
     throw erro;
+  } finally {
+    client.release();
   }
-  return "REATIVADA";
 }
