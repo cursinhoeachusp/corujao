@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "tsx watch src/app.ts",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test \"src/modules/**/*.test.ts\""
+    "test": "node --import tsx --test \"src/modules/**/*.test.ts\"",
+    "test:emprestimos:integration": "node --import tsx --test src/modules/biblioteca/emprestimos/emprestimos.integration.ts"
   },
   "repository": {
     "type": "git",
