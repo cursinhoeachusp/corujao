@@ -27,8 +27,7 @@ export async function criarJustificativa(req: Request, res: Response) {
 
         }
 
-        // 23505 é o código de erro nativo do Postgres para violação de chave única (UNIQUE)
-        if (error.code === '23505') {
+        if (error.message === "JUSTIFICATIVA_JA_EXISTENTE") {
             return res.status(409).json({sucesso: false, erro: "JUSTIFICATIVA_JA_EXISTENTE"})
         }
 
