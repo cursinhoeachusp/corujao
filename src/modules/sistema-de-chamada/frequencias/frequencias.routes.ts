@@ -1,51 +1,64 @@
-import { 
-  RespostaResumidaFrequencia, 
-  RespostaDetalhadaFrequencia 
-} from './frequencias.types.js';
+import { Router } from 'express';
+import type { Request, Response } from 'express';
+import type { FrequenciaQuery, FrequenciaParams } from './frequencias.types.js';
+import { buscarFrequenciaResumidaRepo, buscarFrequenciaDetalhadaRepo } from './frequencias.repository.js';
 
-export async function buscarFrequenciaResumidaRepo(ra: string): Promise<RespostaResumidaFrequencia | null> {
-  if (ra === '000000000') {
-    return null;
+export const frequenciasRoutes = Router();
+
+// GET /api/frequencias/:ra
+frequenciasRoutes.get(
+  '/:ra',
+  async (
+    req: Request<FrequenciaParams, any, any, FrequenciaQuery>,
+    res: Response
+  ) => {
+    const { ra } = req.params;
+    const { view, mes, ano } = req.query;
+
+    try {
+      if (view === 'detalhada') {
+        // Suporta tanto um único mês quanto múltiplos meses (ex: ?mes=4&mes=5)
+        let mesesArray: number[] | undefined;
+        if (mes !== undefined) {
+          const rawMeses = Array.isArray(mes) ? mes : [mes];
+          mesesArray = rawMeses.map(m => Number(m)).filter(m => !isNaN(m));
+        }
+
+        const anoNum = ano !== undefined ? Number(ano) : undefined;
+
+        const resultadoDetalhado = await buscarFrequenciaDetalhadaRepo(
+          ra,
+          mesesArray,
+          isNaN(anoNum!) ? undefined : anoNum
+        );
+
+        if (!resultadoDetalhado) {
+          return res.status(404).json({
+            sucesso: false,
+            erro: 'ALUNO_NAO_ENCONTRADO',
+          });
+        }
+
+        return res.status(200).json(resultadoDetalhado);
+      }
+
+      // Visão padrão: Resumida
+      const resultadoResumido = await buscarFrequenciaResumidaRepo(ra);
+
+      if (!resultadoResumido) {
+        return res.status(404).json({
+          sucesso: false,
+          erro: 'ALUNO_NAO_ENCONTRADO',
+        });
+      }
+
+      return res.status(200).json(resultadoResumido);
+    } catch (error) {
+      console.error('Erro ao buscar frequências:', error);
+      return res.status(500).json({
+        sucesso: false,
+        erro: 'ERRO_INTERNO_SERVIDOR',
+      });
+    }
   }
-
-  return {
-    ra,
-    frequencia: 90.0,
-    totalFaltas: 2,
-    diasGarantidos: 18,
-    totalDiasEsperados: 20,
-    totalFaltasJustificadas: 1,
-    faltasConsecutivas: 0,
-    statusMatricula: 'Regular',
-  };
-}
-
-export async function buscarFrequenciaDetalhadaRepo(
-  ra: string, 
-  mes?: number, 
-  ano?: number
-): Promise<RespostaDetalhadaFrequencia | null> {
-  if (ra === '000000000') {
-    return null;
-  }
-
-  let calendarioMock = [
-    { data: '2026-03-01', statusPresenca: 'Presente' as const },
-    { data: '2026-03-02', statusPresenca: 'Falta' as const },
-    { data: '2026-03-03', statusPresenca: 'Justificado' as const },
-  ];
-
-  if (mes || ano) {
-    calendarioMock = calendarioMock.filter(item => {
-      const dataObj = new Date(item.data);
-      const bateuMes = mes ? dataObj.getUTCMonth() + 1 === mes : true;
-      const bateuAno = ano ? dataObj.getUTCFullYear() === ano : true;
-      return bateuMes && bateuAno;
-    });
-  }
-
-  return {
-    ra,
-    calendario: calendarioMock,
-  };
-}
+);
