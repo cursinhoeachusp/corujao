@@ -11,6 +11,7 @@ import { justificativasRoutes } from "./modules/sistema-de-chamada/justificativa
 import { presencasRoutes } from "./modules/sistema-de-chamada/presencas/presencas.routes.js";
 import { reservasRoutes } from './modules/biblioteca/reservas/reservas.routes.js';
 import { emprestimosRoutes } from "./modules/biblioteca/emprestimos/emprestimos.routes.js";
+import { penalidadeRoutes } from './modules/biblioteca/penalidade/penalidade.routes.js';
 
 // Cria uma instância do express
 export const app = express();
@@ -32,7 +33,8 @@ app.use("/api/biblioteca/livros", livrosRoutes);
 app.use("/api/biblioteca/exemplares", exemplaresRoutes);
 app.use('/api/biblioteca/reservas', reservasRoutes);
 app.use('/api/biblioteca/emprestimos', emprestimosRoutes);
-app.use(
+app.use('/api/biblioteca/penalidade', penalidadeRoutes);
+/* app.use(
   (
     err: Error & { status?: number },
     _req: express.Request,
@@ -49,7 +51,7 @@ app.use(
           : "Erro interno. Verificar logs.",
       );
   },
-);
+); */
 
 // middleware central de erros, deve vir sempre depois de todas as rotas
 app.use(tratarErros);
