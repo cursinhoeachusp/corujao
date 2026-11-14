@@ -326,21 +326,9 @@ Resultado esperado:
 
 ### `GET /emprestimos?ordenarPor=<inicio/devolucao>`
 
-Implementado na fase 1 como `GET /api/biblioteca/emprestimos`.
-Sem parâmetro, usa `ordenarPor=inicio`. `inicio` ordena por `data_inicio`;
-`devolucao` usa `data_devolucao` efetiva, não `data_limite`. Ambas em ordem
-decrescente, com nulos no fim e desempate por UUID crescente.
-Somente esse parâmetro é aceito; valores inválidos/vazios/repetidos ou campos
-extras retornam `400` como string JSON. Banco vazio retorna `[]`.
-IDs reais são UUIDs (os números no exemplo legado abaixo são ilustrativos).
-Datas são `YYYY-MM-DD` ou `null`; vínculos removidos preservam a linha com campos
-relacionados nulos. O nome vem de `usuarios`, por `alunos.id_usuario`.
-Contrato atualizado e exemplo com UUIDs: [implementação](EMPRESTIMOS_IMPLEMENTACAO.md).
-
 Tabelas envolvidas:
 - consultar: `emprestimos`
 - consultar: `alunos`
-- consultar: `usuarios`
 - consultar: `exemplares`
 - consultar: `livros`
 
@@ -363,18 +351,6 @@ Resultado esperado:
 ```
 
 ### `POST /emprestimos`
-
-Implementado na fase 2 como `POST /api/biblioteca/emprestimos` (sucesso 200).
-IDs são UUIDs; os números do exemplo legado abaixo são ilustrativos. Corpo estrito,
-datas reais `YYYY-MM-DD` obrigatórias e `data_limite >= data_inicio`.
-`reserva_id` pode ser omitido, mas não pode ser `null`. Se fornecido, precisa ser
-pendente e do mesmo aluno/livro; é concluído com `concluido=true`, preservando histórico.
-Sem ele, não há bloqueio por fila nem conclusão implícita de reservas.
-Exemplar precisa estar `disponivel` e não possuir empréstimo ativo. Inserção,
-indisponibilidade e conclusão da reserva são transacionais. Entrada inválida: 400;
-recurso inexistente: 404; conflito de estado/vínculo: 409; falha inesperada: 500,
-sempre como string JSON. Exemplos atuais com UUIDs, mensagens e bloqueios:
-[implementação](EMPRESTIMOS_IMPLEMENTACAO.md).
 
 Tabelas envolvidas:
 - verificar: `alunos`
@@ -413,13 +389,7 @@ Resultado esperado:
 }
 ```
 
-### Ações sobre empréstimos
-
-As três ações recebem UUID no caminho e aceitam requisição sem corpo ou com objeto JSON vazio. Corpo com campos ou ID inválido retorna `400`. UUID válido sem empréstimo correspondente retorna `404`. Conflitos de estado retornam `409`. Os erros são strings JSON. As respostas de sucesso usam `200` e as datas usam `YYYY-MM-DD`.
-
 ### `DELETE /emprestimos/:id`
-
-A disponibilidade é recalculada pelos empréstimos ativos do exemplar. Ao excluir um registro histórico, o exemplar continua indisponível se houver outro empréstimo ativo, mesmo com a mensagem de sucesso abaixo. Penalidades são preservadas com o vínculo ao empréstimo excluído em `null`. Reservas concluídas permanecem concluídas.
 
 Tabelas envolvidas:
 - verificar: `emprestimos`
@@ -435,8 +405,6 @@ Resultado esperado:
 
 ### `POST /emprestimos/:id/renovar`
 
-Soma dez dias corridos ao prazo atual e incrementa o contador em uma operação. Empréstimo devolvido, prazo incompatível com uma renovação ou contador no limite técnico de 32.767 retornam `409`.
-
 Tabelas envolvidas:
 - verificar: `emprestimos`
 - atualizar: `emprestimos`
@@ -444,15 +412,13 @@ Tabelas envolvidas:
 Resultado esperado:
 ```json
 {
-  "id": "f1000000-0000-4000-8000-000000000401",
+  "id": 18,
   "renovacoes": 1,
   "data_limite": "2026-07-11"
 }
 ```
 
 ### `POST /emprestimos/:id/devolver`
-
-Registra a data corrente em `America/Sao_Paulo` e recalcula a disponibilidade na mesma transação. Devoluções repetidas retornam `409` e preservam a primeira data. Sem exemplar vinculado, a devolução atualiza somente o empréstimo.
 
 Tabelas envolvidas:
 - verificar: `emprestimos`
@@ -462,7 +428,7 @@ Tabelas envolvidas:
 Resultado esperado:
 ```json
 {
-  "id": "f1000000-0000-4000-8000-000000000401",
+  "id": 18,
   "data_devolucao": "2026-06-21"
 }
 ```
@@ -688,7 +654,7 @@ Resultado esperado:
 | Reservas listagem | `GET /reservas` | `GET /reservas` | Mantido. |
 | Criar reserva no painel | `POST /reservas` | `POST /reservas` | Mantido, mas com novo modelo por `id_livro` e `origem`. |
 | Criar reserva na carteirinha | `POST /reservas/carteirinha` | `POST /reservas` | Unificado no mesmo contrato com `origem: "carteirinha"`. |
-| Emprestimos listagem | `GET /emprestimos` | `GET /emprestimos?ordenarPor=inicio` | Ordenação no backend por início ou devolução; ver regra da fase 1. |
+| Emprestimos listagem | `GET /emprestimos` | `GET /emprestimos` | Ordenação feita no frontend. |
 | Criar emprestimo | `POST /emprestimos` | `POST /emprestimos` | Mantido, agora com `id_exemplar` e `reserva_id` opcional. |
 | Excluir emprestimo | `DELETE /emprestimos/:usuario_id/:exemplar_codigo/:data_inicio` | `DELETE /emprestimos/:id` | Sai de chave composta e passa a usar id. |
 | Renovar emprestimo | `PATCH /emprestimos/:usuario_id/:exemplar_codigo/:data_inicio/renovar` | `POST /emprestimos/:id/renovar` | Sai de chave composta e passa a usar id. |

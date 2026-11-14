@@ -165,5 +165,3 @@ INSERT INTO atenadados.dias_letivos (data, turno, status) VALUES
 
 - [Endpoints antigos](docs/biblioteca/ENDPOINTS_ANTIGOS.md)
 - [Novos endpoints](docs/biblioteca/ENDPOINTS_NOVOS.md)
-- [Empréstimos — implementação e validação](docs/biblioteca/EMPRESTIMOS_IMPLEMENTACAO.md)
-- [Validação de empréstimos](docs/biblioteca/EMPRESTIMOS_TESTES.md)
