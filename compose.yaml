@@ -3,9 +3,6 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    restart: unless-stopped
-    ports:
-      - "3000:3000"
     environment:
       PORT: ${PORT}
       DB_HOST: atenadados
@@ -13,8 +10,11 @@ services:
       DB_NAME: ${DB_NAME}
       DB_APP_USER: ${DB_APP_USER}
       DB_APP_PASSWORD: ${DB_APP_PASSWORD}
+    networks:
+      - cpe-proxy
     depends_on:
       - atenadados
+    restart: unless-stopped
 
   atenadados:
     image: postgres:16-alpine
@@ -26,19 +26,26 @@ services:
       POSTGRES_USER: ${DB_ADMIN_USER}
       POSTGRES_PASSWORD: ${DB_ADMIN_PASSWORD}
       DB_APP_PASSWORD: ${DB_APP_PASSWORD}
+    networks:
+      - cpe-proxy
     volumes:
       - atenadados_data:/var/lib/postgresql/data
       - ./docker/postgres:/docker-entrypoint-initdb.d:ro
+    restart: unless-stopped
 
   adminer:
     image: adminer:latest
-    restart: unless-stopped
-    depends_on:
-      - atenadados
-    ports:
-      - "8080:8080"
     environment:
       ADMINER_DEFAULT_SERVER: atenadados
+    networks:
+      - cpe-proxy
+    depends_on:
+      - atenadados
+    restart: unless-stopped
+
+networks:
+  cpe-proxy:
+    external: true
 
 volumes:
   atenadados_data:
