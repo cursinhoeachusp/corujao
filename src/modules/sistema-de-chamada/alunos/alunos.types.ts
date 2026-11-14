@@ -106,7 +106,7 @@ type ErroDeRepository = Exclude<
 
 export type ResultadoCriacaoAluno =
   | { ok: true; nupe: number }
-  | { ok: false; erro: Extract<ErroDeRepository, "MATRICULA_REPETIDA" | "MATRICULA_ATIVA_EXISTENTE" | "EMAIL_JA_CADASTRADO" | "IDENTIDADE_JA_CADASTRADA"> };
+  | { ok: false; erro: Extract<ErroDeRepository, "MATRICULA_REPETIDA" | "MATRICULA_ATIVA_EXISTENTE" | "EMAIL_JA_CADASTRADO" | "IDENTIDADE_JA_CADASTRADA"> | "DATA_INVALIDA" };
 
 export type ResultadoAtualizacaoAluno = "ATUALIZADO" | "ALUNO_NAO_ENCONTRADO";
 
