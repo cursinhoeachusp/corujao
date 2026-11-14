@@ -1,87 +1,106 @@
 import { executarTransacao } from "../../../config/db";
-import { IPostJustificativaBody } from "./justificativas.type";
+import { nivelamentoValeParaIngresso } from "../dias-letivos/dias-letivos.regras";
+import type { IPostJustificativaBody } from "./justificativas.type";
+
+// queries
+
+// FOR UPDATE tranca a linha do aluno ate o fim da transacao. Requisicoes simultaneas para o mesmo
+// aluno (ex.: duplo clique) passam uma de cada vez, e a segunda ja enxerga o que a primeira gravou
+const BUSCAR_ALUNO_TRAVANDO = `
+  SELECT id FROM atenadados.alunos WHERE ra = $1 FOR UPDATE
+`;
+
+// matricula que valia na data justificada: a mais recente com ingresso ate o dia, evadida ou nao.
+// (nao filtra data_evasao: o aluno pode justificar uma falta antiga depois de evadir ou reativar)
+const BUSCAR_MATRICULA_NA_DATA = `
+  SELECT m.id, m.turno, m.data_evasao::text AS data_evasao,
+         COALESCE(m.data_ingresso, m.criado_em::date)::text AS ingresso
+  FROM atenadados.matriculas m
+  WHERE m.id_aluno = $1
+    AND COALESCE(m.data_ingresso, m.criado_em::date) <= $2::date
+  ORDER BY COALESCE(m.data_ingresso, m.criado_em::date) DESC
+  LIMIT 1
+`;
+
+// usada quando nenhuma matricula cobre a data (dia antes do ingresso): so para descobrir o turno
+const BUSCAR_MATRICULA_MAIS_RECENTE = `
+  SELECT m.id, m.turno, m.data_evasao::text AS data_evasao,
+         COALESCE(m.data_ingresso, m.criado_em::date)::text AS ingresso
+  FROM atenadados.matriculas m
+  WHERE m.id_aluno = $1
+  ORDER BY COALESCE(m.data_ingresso, m.criado_em::date) DESC
+  LIMIT 1
+`;
+
+const BUSCAR_DIA_LETIVO = `
+  SELECT id, lower(status) AS status
+  FROM atenadados.dias_letivos
+  WHERE data = $1::date AND lower(turno) = lower($2)
+`;
+
+// ON CONFLICT: se a presenca ja existe (ou foi criada agora por outra requisicao, como o POST /presencas),
+// nao da erro; nesse caso nao retorna linha e a presenca existente eh buscada abaixo
+const INSERIR_PRESENCA_FALTA = `
+  INSERT INTO atenadados.presencas (id_matricula, id_dia_letivo, status)
+  VALUES ($1, $2, 'falta')
+  ON CONFLICT (id_matricula, id_dia_letivo) DO NOTHING
+  RETURNING id
+`;
+
+const BUSCAR_PRESENCA = `
+  SELECT id FROM atenadados.presencas WHERE id_matricula = $1 AND id_dia_letivo = $2
+`;
+
+// id_presenca eh UNIQUE: nao retornar linha significa que o dia ja tinha justificativa
+const INSERIR_JUSTIFICATIVA = `
+  INSERT INTO atenadados.justificativas (id_presenca, motivo)
+  VALUES ($1, $2)
+  ON CONFLICT (id_presenca) DO NOTHING
+  RETURNING id
+`;
 
 export async function postJustificativa(dados: IPostJustificativaBody) {
   return executarTransacao(async (client) => {
-    const ID_MATRICULA_TURNO = await client.query(
-      `
-          SELECT m.id as id_matricula, m.turno 
-          FROM atenadados.matriculas as m
-          JOIN atenadados.alunos as a ON m.id_aluno = a.id
-          WHERE a.ra = $1 AND m.data_evasao IS NULL
-          ORDER BY m.data_ingresso DESC
-          LIMIT 1
-            `,
-      [dados.ra],
-    );
-
-    if (ID_MATRICULA_TURNO.rows.length === 0) {
+    const aluno = await client.query(BUSCAR_ALUNO_TRAVANDO, [dados.ra]);
+    if (aluno.rows.length === 0) {
       throw new Error("ALUNO_NAO_ENCONTRADO");
     }
-
-    const { id_matricula, turno } = ID_MATRICULA_TURNO.rows[0];
+    const idAluno = aluno.rows[0].id;
 
     for (const data of dados.datasFalta) {
-      const ID_DIA_LETIVO = await client.query(
-        `
-            SELECT dl.id 
-            FROM atenadados.dias_letivos as dl
-            WHERE dl.data = $1 AND dl.turno = $2`,
-        [data, turno],
-      );
+      let matricula = (await client.query(BUSCAR_MATRICULA_NA_DATA, [idAluno, data])).rows[0];
+      const antesDoIngresso = !matricula;
+      if (!matricula) {
+        matricula = (await client.query(BUSCAR_MATRICULA_MAIS_RECENTE, [idAluno])).rows[0];
+      }
+      if (!matricula) {
+        throw new Error("DIA_NAO_LETIVO"); // aluno sem nenhuma matricula
+      }
 
-      if (ID_DIA_LETIVO.rows.length === 0) {
+      const dia = (await client.query(BUSCAR_DIA_LETIVO, [data, matricula.turno])).rows[0];
+      if (!dia) {
         throw new Error("DIA_LETIVO_NAO_ENCONTRADO");
       }
 
-      const id_dia_letivo = ID_DIA_LETIVO.rows[0].id;
-
-      const PRESENCA_EXISTENTE = await client.query(
-        `
-            SELECT p.id
-            FROM atenadados.presencas as p
-            WHERE p.id_matricula = $1 AND p.id_dia_letivo = $2
-            LIMIT 1
-            `,
-        [id_matricula, id_dia_letivo],
-      );
-
-      const id_presenca =
-        PRESENCA_EXISTENTE.rows.length > 0
-          ? PRESENCA_EXISTENTE.rows[0].id
-          : (
-              await client.query(
-                `
-                    INSERT INTO atenadados.presencas(id_matricula, id_dia_letivo, status)
-                    VALUES ($1, $2, $3)
-                    RETURNING id
-                    `,
-                [id_matricula, id_dia_letivo, "falta"],
-              )
-            ).rows[0].id;
-
-      const JUSTIFICATIVA_EXISTENTE = await client.query(
-        `
-            SELECT 1
-            FROM atenadados.justificativas
-            WHERE id_presenca = $1
-            LIMIT 1
-            `,
-        [id_presenca],
-      );
-
-      if (JUSTIFICATIVA_EXISTENTE.rows.length > 0) {
-        throw new Error("JUSTIFICATIVA_JA_EXISTENTE");
+      // mesmas regras da frequencia (alunos.repository): o dia so conta dentro do periodo da matricula,
+      // so em dia normal ou de nivelamento, e o nivelamento so vale para o semestre de ingresso
+      const depoisDaEvasao = matricula.data_evasao !== null && data > matricula.data_evasao;
+      const statusContaFrequencia = dia.status === "normal" || dia.status === "nivelamento";
+      const nivelamentoValido =
+        dia.status !== "nivelamento" || nivelamentoValeParaIngresso(data, matricula.ingresso);
+      if (antesDoIngresso || depoisDaEvasao || !statusContaFrequencia || !nivelamentoValido) {
+        throw new Error("DIA_NAO_LETIVO");
       }
 
-      // Inserir justificativa
-      await client.query(
-        `
-            INSERT INTO atenadados.justificativas(id_presenca, motivo)
-            VALUES ($1, $2)
-            `,
-        [id_presenca, dados.motivo],
-      );
+      let idPresenca = (await client.query(INSERIR_PRESENCA_FALTA, [matricula.id, dia.id])).rows[0]?.id;
+      if (!idPresenca) {
+        idPresenca = (await client.query(BUSCAR_PRESENCA, [matricula.id, dia.id])).rows[0].id;
+      }
+
+      const inserida = await client.query(INSERIR_JUSTIFICATIVA, [idPresenca, dados.motivo]);
+      if (inserida.rows.length === 0) {
+        throw new Error("JUSTIFICATIVA_JA_EXISTENTE");
+      }
     }
   });
 }
