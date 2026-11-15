@@ -1,7 +1,7 @@
 CREATE TABLE atenadados.usuarios (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     criado_em timestamptz NOT NULL DEFAULT now(),
-    nupe bigint GENERATED ALWAYS AS IDENTITY NOT NULL UNIQUE,
+    nupe text,
     nome text,
     email text UNIQUE,
     email_verificado_em timestamptz,
