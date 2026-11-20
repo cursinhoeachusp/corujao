@@ -5,6 +5,31 @@ import { buscarFrequenciaResumidaRepo, buscarFrequenciaDetalhadaRepo } from './f
 
 export const frequenciasRoutes = Router();
 
+const REGEX_MES = /^(0?[1-9]|1[0-2])$/; // 1 a 12
+const REGEX_ANO = /^\d{4}$/;
+
+interface FiltrosDetalhada {
+  meses: number[];
+  ano: number | undefined;
+}
+
+// balida mes e ano da visao detalhada. Retorna null se algum valor for invalido.
+// regras: mes pode se repetir (?mes=4&mes=5). ano eh obrigatorio quando vier mes. so ano = o ano todo.
+function lerFiltros(mes: unknown, ano: unknown): FiltrosDetalhada | null {
+  const brutos = mes === undefined ? [] : Array.isArray(mes) ? mes : [mes];
+
+  const meses: number[] = [];
+  for (const m of brutos) {
+    if (typeof m !== 'string' || !REGEX_MES.test(m)) return null;
+    meses.push(Number(m));
+  }
+
+  if (ano !== undefined && (typeof ano !== 'string' || !REGEX_ANO.test(ano))) return null;
+  if (meses.length > 0 && ano === undefined) return null;
+
+  return { meses: [...new Set(meses)], ano: ano === undefined ? undefined : Number(ano) };
+}
+
 // GET /api/frequencias/:ra
 frequenciasRoutes.get(
   '/:ra',
@@ -16,21 +41,17 @@ frequenciasRoutes.get(
     const { view, mes, ano } = req.query;
 
     try {
+      if (view !== undefined && view !== 'resumida' && view !== 'detalhada') {
+        return res.status(400).json({ sucesso: false, erro: 'PARAMETROS_INVALIDOS' });
+      }
+
       if (view === 'detalhada') {
-        // Suporta tanto um único mês quanto múltiplos meses (ex: ?mes=4&mes=5)
-        let mesesArray: number[] | undefined;
-        if (mes !== undefined) {
-          const rawMeses = Array.isArray(mes) ? mes : [mes];
-          mesesArray = rawMeses.map(m => Number(m)).filter(m => !isNaN(m));
+        const filtros = lerFiltros(mes, ano);
+        if (!filtros) {
+          return res.status(400).json({ sucesso: false, erro: 'PARAMETROS_INVALIDOS' });
         }
 
-        const anoNum = ano !== undefined ? Number(ano) : undefined;
-
-        const resultadoDetalhado = await buscarFrequenciaDetalhadaRepo(
-          ra,
-          mesesArray,
-          isNaN(anoNum!) ? undefined : anoNum
-        );
+        const resultadoDetalhado = await buscarFrequenciaDetalhadaRepo(ra, filtros.meses, filtros.ano);
 
         if (!resultadoDetalhado) {
           return res.status(404).json({
@@ -42,7 +63,6 @@ frequenciasRoutes.get(
         return res.status(200).json(resultadoDetalhado);
       }
 
-      // Visão padrão: Resumida
       const resultadoResumido = await buscarFrequenciaResumidaRepo(ra);
 
       if (!resultadoResumido) {
