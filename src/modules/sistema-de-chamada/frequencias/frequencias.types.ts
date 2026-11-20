@@ -1,8 +1,9 @@
-// Status estritos exigidos pelo contrato da API
-export type StatusMatricula = 'Regular' | 'Atenção' | 'Risco de evasão' | 'Evadido';
-export type StatusPresenca = 'Presente' | 'Justificado' | 'Falta';
+import type { StatusAluno, StatusPresenca } from '../alunos/alunos.types.js';
 
-// 1. Resposta Resumida
+// status estritos exigidos pelo contrato da API (mesmos valores de alunos.types.ts)
+export type StatusMatricula = StatusAluno;
+export type { StatusPresenca };
+
 export interface RespostaResumidaFrequencia {
   ra: string;
   frequencia: number;
@@ -14,22 +15,19 @@ export interface RespostaResumidaFrequencia {
   statusMatricula: StatusMatricula;
 }
 
-// Item do calendário para a visão detalhada
 export interface ItemCalendarioFrequencia {
   data: string;
   statusPresenca: StatusPresenca;
 }
 
-// 2. Resposta Detalhada
 export interface RespostaDetalhadaFrequencia {
   ra: string;
   calendario: ItemCalendarioFrequencia[];
 }
 
-// Tipos auxiliares para a rota
 export interface FrequenciaQuery {
   view?: string;
-  mes?: string;
+  mes?: string | string[];
   ano?: string;
 }
 

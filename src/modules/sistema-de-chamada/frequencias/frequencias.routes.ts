@@ -1,51 +1,84 @@
-import { 
-  RespostaResumidaFrequencia, 
-  RespostaDetalhadaFrequencia 
-} from './frequencias.types.js';
+import { Router } from 'express';
+import type { Request, Response } from 'express';
+import type { FrequenciaQuery, FrequenciaParams } from './frequencias.types.js';
+import { buscarFrequenciaResumidaRepo, buscarFrequenciaDetalhadaRepo } from './frequencias.repository.js';
 
-export async function buscarFrequenciaResumidaRepo(ra: string): Promise<RespostaResumidaFrequencia | null> {
-  if (ra === '000000000') {
-    return null;
-  }
+export const frequenciasRoutes = Router();
 
-  return {
-    ra,
-    frequencia: 90.0,
-    totalFaltas: 2,
-    diasGarantidos: 18,
-    totalDiasEsperados: 20,
-    totalFaltasJustificadas: 1,
-    faltasConsecutivas: 0,
-    statusMatricula: 'Regular',
-  };
+const REGEX_MES = /^(0?[1-9]|1[0-2])$/; // 1 a 12
+const REGEX_ANO = /^\d{4}$/;
+
+interface FiltrosDetalhada {
+  meses: number[];
+  ano: number | undefined;
 }
 
-export async function buscarFrequenciaDetalhadaRepo(
-  ra: string, 
-  mes?: number, 
-  ano?: number
-): Promise<RespostaDetalhadaFrequencia | null> {
-  if (ra === '000000000') {
-    return null;
+// balida mes e ano da visao detalhada. Retorna null se algum valor for invalido.
+// regras: mes pode se repetir (?mes=4&mes=5). ano eh obrigatorio quando vier mes. so ano = o ano todo.
+function lerFiltros(mes: unknown, ano: unknown): FiltrosDetalhada | null {
+  const brutos = mes === undefined ? [] : Array.isArray(mes) ? mes : [mes];
+
+  const meses: number[] = [];
+  for (const m of brutos) {
+    if (typeof m !== 'string' || !REGEX_MES.test(m)) return null;
+    meses.push(Number(m));
   }
 
-  let calendarioMock = [
-    { data: '2026-03-01', statusPresenca: 'Presente' as const },
-    { data: '2026-03-02', statusPresenca: 'Falta' as const },
-    { data: '2026-03-03', statusPresenca: 'Justificado' as const },
-  ];
+  if (ano !== undefined && (typeof ano !== 'string' || !REGEX_ANO.test(ano))) return null;
+  if (meses.length > 0 && ano === undefined) return null;
 
-  if (mes || ano) {
-    calendarioMock = calendarioMock.filter(item => {
-      const dataObj = new Date(item.data);
-      const bateuMes = mes ? dataObj.getUTCMonth() + 1 === mes : true;
-      const bateuAno = ano ? dataObj.getUTCFullYear() === ano : true;
-      return bateuMes && bateuAno;
-    });
-  }
-
-  return {
-    ra,
-    calendario: calendarioMock,
-  };
+  return { meses: [...new Set(meses)], ano: ano === undefined ? undefined : Number(ano) };
 }
+
+// GET /api/frequencias/:ra
+frequenciasRoutes.get(
+  '/:ra',
+  async (
+    req: Request<FrequenciaParams, any, any, FrequenciaQuery>,
+    res: Response
+  ) => {
+    const { ra } = req.params;
+    const { view, mes, ano } = req.query;
+
+    try {
+      if (view !== undefined && view !== 'resumida' && view !== 'detalhada') {
+        return res.status(400).json({ sucesso: false, erro: 'PARAMETROS_INVALIDOS' });
+      }
+
+      if (view === 'detalhada') {
+        const filtros = lerFiltros(mes, ano);
+        if (!filtros) {
+          return res.status(400).json({ sucesso: false, erro: 'PARAMETROS_INVALIDOS' });
+        }
+
+        const resultadoDetalhado = await buscarFrequenciaDetalhadaRepo(ra, filtros.meses, filtros.ano);
+
+        if (!resultadoDetalhado) {
+          return res.status(404).json({
+            sucesso: false,
+            erro: 'ALUNO_NAO_ENCONTRADO',
+          });
+        }
+
+        return res.status(200).json(resultadoDetalhado);
+      }
+
+      const resultadoResumido = await buscarFrequenciaResumidaRepo(ra);
+
+      if (!resultadoResumido) {
+        return res.status(404).json({
+          sucesso: false,
+          erro: 'ALUNO_NAO_ENCONTRADO',
+        });
+      }
+
+      return res.status(200).json(resultadoResumido);
+    } catch (error) {
+      console.error('Erro ao buscar frequências:', error);
+      return res.status(500).json({
+        sucesso: false,
+        erro: 'ERRO_INTERNO_SERVIDOR',
+      });
+    }
+  }
+);
