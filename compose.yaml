@@ -10,6 +10,9 @@ services:
       DB_NAME: ${DB_NAME}
       DB_APP_USER: ${DB_APP_USER}
       DB_APP_PASSWORD: ${DB_APP_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      APP_ORIGIN: ${APP_ORIGIN}
+      NODE_ENV: ${NODE_ENV:-development}
     networks:
       - cpe-proxy
     depends_on:

@@ -1,7 +1,9 @@
 // Importaçoes necessárias
 import "dotenv/config";
 import express from "express";
+import cookieParser from "cookie-parser";
 import { tratarErros } from "./middlewares/error-handler.js";
+import { authRoutes } from "./modules/auth/auth.routes.js";
 import { exemplaresRoutes } from "./modules/biblioteca/exemplares/exemplares.routes.js";
 import { livrosRoutes } from "./modules/biblioteca/livros/livros.routes.js";
 import { alunosRoutes } from "./modules/sistema-de-chamada/alunos/alunos.routes.js";
@@ -18,12 +20,14 @@ export const app = express();
 
 // middleware para o express entender json
 app.use(express.json({ limit: "1mb" }));
+app.use(cookieParser());
 
 // rota direta apenas para verificar se o servidor está rodando
 app.get("/health", (_req, res) => {
   res.status(200).send("OK");
 });
 
+app.use("/api/auth", authRoutes);
 app.use("/api/alunos", alunosRoutes);
 app.use("/api/justificativas", justificativasRoutes);
 app.use("/api/dias-letivos", diasLetivosRoutes);

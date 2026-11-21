@@ -3,6 +3,7 @@ CREATE TABLE atenadados.usuarios (
     criado_em timestamptz NOT NULL DEFAULT now(),
     nupe bigint GENERATED ALWAYS AS IDENTITY NOT NULL UNIQUE,
     nome text,
+    imagem text,
     email text UNIQUE,
     email_verificado_em timestamptz,
     ativo boolean NOT NULL DEFAULT true

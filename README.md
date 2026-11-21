@@ -55,7 +55,13 @@ DB_ADMIN_USER=atenadados_admin
 DB_ADMIN_PASSWORD=admin
 DB_APP_USER=atenadados_app
 DB_APP_PASSWORD=app
+JWT_SECRET=<gere com openssl rand -hex 32>
+APP_ORIGIN=http://localhost:3000
 ```
+
+`JWT_SECRET` precisa ter pelo menos 32 bytes. `APP_ORIGIN` deve ser a origem exata do frontend.
+
+O login é `POST /api/auth/login` com `{ "email", "senha" }`. A API envia cookies HTTP-only: o token de acesso dura 15 minutos e a sessão renovável dura até 8 horas, com rotação do token de renovação. `GET /api/auth/me`, `POST /api/auth/refresh` e `POST /api/auth/logout` usam esses cookies. Em frontend hospedado em outra origem, configure `APP_ORIGIN` para essa origem e envie as chamadas com `credentials: "include"`.
 
 > Os usuários `atenadados_admin` e `atenadados_app` são os criados pelo script `docker/postgres/001-database-config.sql`. Não troque os nomes, só as senhas, se quiser.
 
@@ -82,7 +88,7 @@ Se aparecer a mensagem `Servidor rodando na porta 3000`, deu certo.
 
 No Adminer, entre com: sistema **PostgreSQL**, servidor `atenadados`, usuário `atenadados_app`, senha do `DB_APP_PASSWORD` e banco `db`. As tabelas ficam no schema `atenadados`.
 
-**Importante sobre o banco:** os scripts de `docker/postgres/` (`001-database-config.sql` e `002-schema.sql`) só rodam na **primeira vez** que o volume do banco é criado. Se você alterar esses arquivos, ou o usuário/senha no `.env`, recrie o banco (isso apaga os dados locais):
+**Importante sobre o banco:** os scripts de `docker/postgres/` só rodam na **primeira vez** que o volume do banco é criado. Em uma base existente, aplique `docker/postgres/004-auth-imagem.sql` uma vez para adicionar a coluna da imagem do usuário, por exemplo: `docker compose exec -T atenadados psql -U atenadados_admin -d db -v ON_ERROR_STOP=1 < docker/postgres/004-auth-imagem.sql`. Se alterar `001-database-config.sql` ou `002-schema.sql`, ou o usuário/senha no `.env`, recrie o banco local (isso apaga os dados locais):
 
 ```bash
 docker compose down -v
