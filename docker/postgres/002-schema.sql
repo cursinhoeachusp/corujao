@@ -169,7 +169,7 @@ CREATE TABLE atenadados.avaliacoes (
     nome text,
     tipo text,
     data_aplicacao date,
-    quantidade_questoes integer,
+    quantidade_questoes integer
 );
 
 CREATE TABLE atenadados.questoes (
@@ -179,7 +179,7 @@ CREATE TABLE atenadados.questoes (
     numero integer,
     disciplina text,
     gabarito text,
-    anulada boolean NOT NULL DEFAULT false,
+    anulada boolean NOT NULL DEFAULT false
 );
 
 CREATE TABLE atenadados.resultados (
@@ -189,7 +189,7 @@ CREATE TABLE atenadados.resultados (
     id_avaliacao uuid REFERENCES atenadados.avaliacoes(id) ON DELETE SET NULL,
     status text,
     data_correcao date,
-    nota integer,
+    nota integer
 );
 
 CREATE TABLE atenadados.respostas (
@@ -198,5 +198,5 @@ CREATE TABLE atenadados.respostas (
     id_resultado uuid REFERENCES atenadados.resultados(id) ON DELETE SET NULL,
     id_questao uuid REFERENCES atenadados.questoes(id) ON DELETE SET NULL,
     alternativa text,
-    status text,
+    status text
 );
