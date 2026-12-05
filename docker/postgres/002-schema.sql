@@ -141,7 +141,7 @@ CREATE TABLE atenadados.emprestimos (
     data_inicio date,
     data_limite date,
     data_devolucao date,
-    renovacoes smallint NOT NULL DEFAULT 0
+    renovacoes integer NOT NULL DEFAULT 0
 );
 
 CREATE TABLE atenadados.penalidades (
@@ -161,4 +161,42 @@ CREATE TABLE atenadados.reservas (
     id_aluno uuid REFERENCES atenadados.alunos(id) ON DELETE SET NULL,
     id_livro uuid REFERENCES atenadados.livros(id) ON DELETE SET NULL,
     concluido boolean NOT NULL DEFAULT false
+);
+
+CREATE TABLE atenadados.avaliacoes (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    criado_em timestamptz NOT NULL DEFAULT now(),
+    nome text,
+    tipo text,
+    data_aplicacao date,
+    quantidade_questoes integer,
+);
+
+CREATE TABLE atenadados.questoes (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    criado_em timestamptz NOT NULL DEFAULT now(),
+    id_avaliacao uuid REFERENCES atenadados.avaliacoes(id) ON DELETE SET NULL,
+    numero integer,
+    disciplina text,
+    gabarito text,
+    anulada boolean NOT NULL DEFAULT false,
+);
+
+CREATE TABLE atenadados.resultados (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    criado_em timestamptz NOT NULL DEFAULT now(),
+    id_aluno uuid REFERENCES atenadados.alunos(id) ON DELETE SET NULL,
+    id_avaliacao uuid REFERENCES atenadados.avaliacoes(id) ON DELETE SET NULL,
+    status text,
+    data_correcao date,
+    nota integer,
+);
+
+CREATE TABLE atenadados.respostas (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    criado_em timestamptz NOT NULL DEFAULT now(),
+    id_resultado uuid REFERENCES atenadados.resultados(id) ON DELETE SET NULL,
+    id_questao uuid REFERENCES atenadados.questoes(id) ON DELETE SET NULL,
+    alternativa text,
+    status text,
 );
