@@ -10,19 +10,8 @@ const BUSCAR_ALUNO_TRAVANDO = `
   SELECT id FROM atenadados.alunos WHERE ra = $1 FOR UPDATE
 `;
 
-// matricula que valia na data justificada: a mais recente com ingresso ate o dia, evadida ou nao.
-// (nao filtra data_evasao: o aluno pode justificar uma falta antiga depois de evadir ou reativar)
-const BUSCAR_MATRICULA_NA_DATA = `
-  SELECT m.id, m.turno, m.data_evasao::text AS data_evasao,
-         COALESCE(m.data_ingresso, m.criado_em::date)::text AS ingresso
-  FROM atenadados.matriculas m
-  WHERE m.id_aluno = $1
-    AND COALESCE(m.data_ingresso, m.criado_em::date) <= $2::date
-  ORDER BY COALESCE(m.data_ingresso, m.criado_em::date) DESC
-  LIMIT 1
-`;
 
-// usada quando nenhuma matricula cobre a data (dia antes do ingresso): so para descobrir o turno
+//busca a matricula mais recente do aluno; matriculas anteriores nao podem mais receber justificativas
 const BUSCAR_MATRICULA_MAIS_RECENTE = `
   SELECT m.id, m.turno, m.data_evasao::text AS data_evasao,
          COALESCE(m.data_ingresso, m.criado_em::date)::text AS ingresso
@@ -67,16 +56,12 @@ export async function postJustificativa(dados: IPostJustificativaBody) {
     }
     const idAluno = aluno.rows[0].id;
 
-    for (const data of dados.datasFalta) {
-      let matricula = (await client.query(BUSCAR_MATRICULA_NA_DATA, [idAluno, data])).rows[0];
-      const antesDoIngresso = !matricula;
-      if (!matricula) {
-        matricula = (await client.query(BUSCAR_MATRICULA_MAIS_RECENTE, [idAluno])).rows[0];
-      }
-      if (!matricula) {
-        throw new Error("DIA_NAO_LETIVO"); // aluno sem nenhuma matricula
-      }
+    const matricula = (await client.query(BUSCAR_MATRICULA_MAIS_RECENTE, [idAluno])).rows[0];
+    if (!matricula) {
+      throw new Error("DIA_NAO_LETIVO"); // aluno sem nenhuma matricula
+    }
 
+    for (const data of dados.datasFalta) {
       const dia = (await client.query(BUSCAR_DIA_LETIVO, [data, matricula.turno])).rows[0];
       if (!dia) {
         throw new Error("DIA_LETIVO_NAO_ENCONTRADO");
@@ -84,6 +69,7 @@ export async function postJustificativa(dados: IPostJustificativaBody) {
 
       // mesmas regras da frequencia (alunos.repository): o dia so conta dentro do periodo da matricula,
       // so em dia normal ou de nivelamento, e o nivelamento so vale para o semestre de ingresso
+      const antesDoIngresso = data < matricula.ingresso;
       const depoisDaEvasao = matricula.data_evasao !== null && data > matricula.data_evasao;
       const statusContaFrequencia = dia.status === "normal" || dia.status === "nivelamento";
       const nivelamentoValido =

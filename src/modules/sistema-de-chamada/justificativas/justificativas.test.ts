@@ -12,8 +12,8 @@ import { criarJustificativa } from "./justificativas.handler";
 
 const TURNO = "TesteJustificativas";
 const RA_A = "TJ-A"; // ingresso 2026-02-02, ativo
-const RA_B = "TJ-B"; // 1a matricula 2026-02-02 a 2026-04-01 (evadido), reativado em 2026-05-04
-const RA_C = "TJ-C"; // ingresso 2026-02-02, evadido em 2026-04-01 e nao reativado
+const RA_B = "TJ-B"; // 1a matricula 2026-02-02 a 2026-04-01 (evadido), nova matricula em 2026-05-04
+const RA_C = "TJ-C"; // ingresso 2026-02-02, evadido em 2026-04-01 (sem nova matricula)
 
 function simularResponse() {
   const res: any = { statusFinal: 200, jsonFinal: null };
@@ -104,9 +104,9 @@ before(async () => {
     ["2026-03-13", "Normal"], // corrida: mesma data
     ["2026-03-16", "Normal"], // corrida: datas em ordens opostas
     ["2026-03-17", "Normal"],
-    ["2026-03-30", "Normal"], // antes da evasao
-    ["2026-04-15", "Normal"], // entre a evasao e a reativacao
-    ["2026-05-05", "Normal"], // na matricula reativada
+    ["2026-03-30", "Normal"], // antes da evasao da 1a matricula
+    ["2026-04-15", "Normal"], // entre a 1a e a 2a matricula
+    ["2026-05-05", "Normal"], // // na 2a matricula
     ["2026-07-13", "Nivelamento"], // nivelamento do 2o semestre (nao vale para quem entrou no 1o)
   ];
   for (const [data, status] of dias) {
@@ -210,12 +210,16 @@ test("409 DIA_NAO_LETIVO: aluno evadido nao justifica dia depois da evasao", asy
   assert.equal(res.jsonFinal.erro, "DIA_NAO_LETIVO");
 });
 
-test("aluno reativado: cada data usa a matricula que valia no dia", async () => {
-  assert.equal((await justificar(RA_B, ["2026-03-30"])).statusFinal, 200); // 1a matricula
-  const entre = await justificar(RA_B, ["2026-04-15"]); // entre a evasao e a reativacao
+test("aluno com nova matricula: so aceita justificativa na matricula mais recente", async () => {
+  const antiga = await justificar(RA_B, ["2026-03-30"]); // 1a matricula (nao vale mais)
+  assert.equal(antiga.statusFinal, 409);
+  assert.equal(antiga.jsonFinal.erro, "DIA_NAO_LETIVO");
+
+  const entre = await justificar(RA_B, ["2026-04-15"]); // entre a 1a e a 2a matricula
   assert.equal(entre.statusFinal, 409);
   assert.equal(entre.jsonFinal.erro, "DIA_NAO_LETIVO");
-  assert.equal((await justificar(RA_B, ["2026-05-05"])).statusFinal, 200); // 2a matricula
+
+  assert.equal((await justificar(RA_B, ["2026-05-05"])).statusFinal, 200); // 2a matricula (atual)
 
   const { rows } = await pool.query(
     `SELECT d.data::text AS data, m.data_ingresso::text AS ingresso
@@ -227,7 +231,6 @@ test("aluno reativado: cada data usa a matricula que valia no dia", async () => 
     [RA_B],
   );
   assert.deepEqual(rows, [
-    { data: "2026-03-30", ingresso: "2026-02-02" },
     { data: "2026-05-05", ingresso: "2026-05-04" },
   ]);
 });
