@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 import { postJustificativa } from "./justificativas.repository";
-import { postJustificativaSchema } from "./justificativas.type";
+import { getJustificativasSchema, postJustificativaSchema } from "./justificativas.type";
+import { getJustificativas } from "./justificativas.repository";
 
 export async function criarJustificativa(req: Request, res: Response) {
   const resultado = postJustificativaSchema.safeParse(req.body);
@@ -36,4 +37,42 @@ export async function criarJustificativa(req: Request, res: Response) {
     console.error("Erro interno ao criar justificativa:", error);
     return res.status(500).json({ sucesso: false, erro: "ERRO_INTERNO_SERVIDOR" });
   }
+} 
+
+
+////////////////////////
+// GET JUSTIFICATIVAS //
+////////////////////////
+
+export async function listarJustificativas(req: Request, res: Response) {
+  const requestParam = getJustificativasSchema.safeParse(req.query);
+  if(!requestParam.success) {
+    return res.status(400).json({
+      sucesso: false,
+      erro: "PARAMETROS_INVALIDOS"
+    })
+  }
+
+  try {
+    const ra = requestParam.data.ra?.trim() || undefined;
+    const justificativas = await getJustificativas(ra);
+    return res.status(200).json(justificativas);
+  } catch (error: any) {
+    if (error.message === "ALUNO_NAO_ENCONTRADO") {
+      return res.status(404).json({
+        sucesso: false,
+        erro: "ALUNO_NAO_ENCONTRADO"
+      });
+    }
+
+    console.error("Erro interno ao listar justificativas", error);
+    return res.status(500).json({
+      sucesso: false,
+      erro: "ERRO_INTERNO_SERVIDOR"
+    })
+  }
+
+
+
+  
 }
