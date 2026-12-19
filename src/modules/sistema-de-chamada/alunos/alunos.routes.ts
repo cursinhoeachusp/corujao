@@ -25,7 +25,7 @@ import {
 
 export const alunosRoutes = Router();
 
-// xonstantes e helpers
+// constantes e helpers
 
 const TURNOS: readonly string[] = ["Vespertino", "Noturno"];
 const STATUS_ALUNO: readonly string[] = [
@@ -125,7 +125,10 @@ alunosRoutes.post(
     });
 
     if (!resultado.ok) {
-      res.status(409).json({ sucesso: false, erro: resultado.erro });
+      // data de ingresso anterior a da ultima matricula eh dado invalido (400); o resto eh conflito (409)
+      res
+        .status(resultado.erro === "DATA_INVALIDA" ? 400 : 409)
+        .json({ sucesso: false, erro: resultado.erro });
       return;
     }
 

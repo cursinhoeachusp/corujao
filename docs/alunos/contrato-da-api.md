@@ -4,7 +4,7 @@
 
 ### Tela
 
-![image (2).png](Contrato%20da%20API/image_(2).png)
+![image (2).png](<./image_(2).png>)
 
 ### Descrição
 
@@ -143,13 +143,13 @@ Se o RA não existir:
 
 ### Tela
 
-![image.png](Contrato%20da%20API/image.png)
+![image.png](./image.png)
 
-![image (1).png](Contrato%20da%20API/image_(1).png)
+![image (1).png](<./image_(1).png>)
 
 ### Descrição
 
-Essa rota serve para atualizar o histórico de frequência de um aluno. O front-end envia para o backend o status atual do aluno e os novos status (presente, justificado, e falta) dos determinados dias — que foram escolhidos através da interface. O backend atualiza a tabela presenças para os dias pedidos —  lembrando que o nosso banco de dados não salva faltas nem o status do aluno, são métricas calculadas a partir das informações em diferentes tabelas —
+Essa rota serve para atualizar o histórico de frequência de um aluno. O front-end envia para o backend o status atual do aluno e os novos status (presente, justificado, e falta) dos determinados dias — que foram escolhidos através da interface. O backend atualiza a tabela presenças para os dias pedidos — lembrando que o nosso banco de dados não salva faltas nem o status do aluno, são métricas calculadas a partir das informações em diferentes tabelas —
 
 Essa rota será reaproveitada para reativar a matrícula de um aluno. Na pratica reativar a matricula de um aluno significa mudar a data de evasão na tabela matriculas como NULL
 
@@ -272,9 +272,9 @@ Se o aluno já tiver batido o ponto (evitar duplicidade no mesmo dia):
 
 ## GET /api/frequencias/:ra?view=resumida (view default dessa rota)
 
-### 
+###
 
-![image.png](Contrato%20da%20API/image%201.png)
+![image.png](./image%201.png)
 
 ### Descrição
 
@@ -344,9 +344,10 @@ Se o RA for inválido:
 
 ### Tela
 
-![image (2).png](Contrato%20da%20API/image_(2)%201.png)
+![image (2).png](<./image_(2)%201.png>)
 
                                                                 **Descrição**
+
 Rota para listar as justificativas. Quando chamada sem parâmetros, lista as solicitações pendentes de todos os alunos (visão da coordenação). Quando chamada com o parâmetro `ra` na query string, retorna o histórico completo de justificativas (pendentes, aprovadas e rejeitadas) de um aluno específico.
 
 ### Request esperado
@@ -404,7 +405,7 @@ Se o RA passado na query string não existir no banco:
 
 ### Tela
 
-![image (3).png](Contrato%20da%20API/image_(3).png)
+![image (3).png](<./image_(3).png>)
 
 ### Descrição
 
@@ -416,7 +417,7 @@ Rota para aprovar ou rejeitar uma justificativa
 
 ```json
 {
-	"statusAnalise": "Aprovado"
+  "statusAnalise": "Aprovado"
 }
 ```
 
@@ -449,6 +450,7 @@ Se enviarem algo diferente de "Aprovado" ou "Rejeitado":
 ```
 
 Se houver um erro interno de banco de dados ou servidor
+
 ```json
 {
   "sucesso": false,
@@ -511,9 +513,19 @@ Justificativa repetida para o mesmo dia:
 }
 ```
 
+Data de justificativa invalida, dia letivo não existe
+
+```json
+{
+  "sucesso": false,
+  "erro": "DIA_LETIVO_NAO_ENCONTRADO"
+}
+```
+
 ## GET /api/dias-letivos
 
                                                                  **Descrição**
+
 Rota para listar o calendário. Permite visualizar os dias letivos para facilitar a edição pela coordenação.
 
 ### **Request esperado**
@@ -553,6 +565,7 @@ Pode receber parâmetros de busca na URL (ex: `GET /api/dias-letivos?mes=8&ano=2
 ### PATCH /api/dias-letivos/:id/status
 
                                                                **Descrição**
+
 Rota para lidar com imprevistos, alterando o status de um dia letivo específico para cancelado, ou atualizando para nivelamento.
 
                                                            **Request esperado**
@@ -593,9 +606,10 @@ Se o status enviado não estiver no ENUM (`Normal`, `Cancelado`, `Nivelamento`):
 
 ## GET /api/estatisticas/dashboard
 
-![image.png](Contrato%20da%20API/image%202.png)
+![image.png](./image%202.png)
 
                                                                     **Descrição**
+
 Rota responsável por retornar os dados sumarizados para alimentar os "cards" indicadores no topo do painel administrativo. Ela processa as métricas atuais de todos os alunos ativos e retorna as contagens absolutas.
 
 ### Response (Sucesso)
@@ -626,15 +640,15 @@ Falha na conexão ou cálculo interno:
 src/
 ┣ modules/
 ┃ ┣ alunos/
-┃ ┃ ┣ alunos.routes.js       <-- (GET /, POST /, PATCH /:ra/turno, PATCH /:ra/status)
+┃ ┃ ┣ alunos.routes.js <-- (GET /, POST /, PATCH /:ra/turno, PATCH /:ra/status)
 ┃ ┃ ┗ …
 ┃ ┃
 ┃ ┣ presencas/
-┃ ┃ ┣ presencas.routes.js    <-- (POST /)
+┃ ┃ ┣ presencas.routes.js <-- (POST /)
 ┃ ┃ ┗ ...
 ┃ ┃
 ┃ ┣ frequencias/
-┃ ┃ ┣ frequencias.routes.js  <-- (GET /:ra resumida e detalhada)
+┃ ┃ ┣ frequencias.routes.js <-- (GET /:ra resumida e detalhada)
 ┃ ┃ ┗ ...
 ┃ ┃
 ┃ ┣ justificativas/
@@ -646,5 +660,5 @@ src/
 ┃ ┃ ┗ ...
 ┃ ┃
 ┃ ┗ estatisticas/
-┃   ┣ estatisticas.routes.js <-- (GET /dashboard)
-┃   ┗ ...
+┃ ┣ estatisticas.routes.js <-- (GET /dashboard)
+┃ ┗ ...

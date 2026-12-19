@@ -10,7 +10,9 @@ import { estatisticasRoutes } from "./modules/sistema-de-chamada/estatisticas/es
 import { justificativasRoutes } from "./modules/sistema-de-chamada/justificativas/justificativas.routes.js";
 import { presencasRoutes } from "./modules/sistema-de-chamada/presencas/presencas.routes.js";
 import { usuariosRoutes } from "./modules/biblioteca/usuarios/usuarios.routes.js";
-
+import { reservasRoutes } from './modules/biblioteca/reservas/reservas.routes.js';
+import { emprestimosRoutes } from "./modules/biblioteca/emprestimos/emprestimos.routes.js";
+import { penalidadeRoutes } from './modules/biblioteca/penalidade/penalidade.routes.js';
 
 // Cria uma instância do express
 export const app = express();
@@ -31,7 +33,10 @@ app.use("/api/estatisticas", estatisticasRoutes);
 app.use("/api/biblioteca/livros", livrosRoutes);
 app.use("/api/biblioteca/exemplares", exemplaresRoutes);
 app.use("/api/biblioteca/usuarios", usuariosRoutes);
-app.use(
+app.use('/api/biblioteca/reservas', reservasRoutes);
+app.use('/api/biblioteca/emprestimos', emprestimosRoutes);
+app.use('/api/biblioteca/penalidade', penalidadeRoutes);
+/* app.use(
   (
     err: Error & { status?: number },
     _req: express.Request,
@@ -48,7 +53,7 @@ app.use(
           : "Erro interno. Verificar logs.",
       );
   },
-);
+); */
 
 // middleware central de erros, deve vir sempre depois de todas as rotas
 app.use(tratarErros);
