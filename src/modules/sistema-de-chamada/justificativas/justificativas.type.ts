@@ -10,15 +10,11 @@ export const getJustificativasResponseSchema = z.object({
     turno: z.string(),
     datasFalta: z.array(z.string()),
     motivo: z.string(),
-    statusAnalise: z.enum(["aprovado", "reprovado", "pendente"]),
+    statusAnalise: z.enum(["aprovado", "rejeitado", "pendente"]),
     dataEnvio: z.string(),
 });
 
 export type IGetJustificativasResponse = z.infer<typeof getJustificativasResponseSchema>;
-
-
-
-
 
 // Define o que é aceito na URL (ex: ?ra=202401013)
 export const getJustificativasSchema = z.object({
@@ -27,16 +23,18 @@ export const getJustificativasSchema = z.object({
 export type IGetJustificativasQuery = z.infer<typeof getJustificativasSchema>;
 
 
+
 export const patchJustificativaParamsSchema = z.object({
-    id: z.string().optional(),
+    id: z.uuid(),
 });
 export type IPatchJustificativaParams = z.infer<typeof patchJustificativaParamsSchema>;
 
 
 export const patchJustificativaSchema = z.object({
-    statusAnalise: z.enum(["Aprovado", "Rejeitado"]),
+    statusAnalise: z.enum(["aprovado", "rejeitado"]),
 });
 export type IPatchJustificativaBody = z.infer<typeof patchJustificativaSchema>;
+
 
 
 

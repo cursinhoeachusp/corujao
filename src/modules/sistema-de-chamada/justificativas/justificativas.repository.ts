@@ -3,8 +3,7 @@ import { nivelamentoValeParaIngresso } from "../dias-letivos/dias-letivos.regras
 import type { IPostJustificativaBody } from "./justificativas.type";
 import {pool} from "../../../config/db";
 import { IGetJustificativasResponse } from "./justificativas.type";
-
-// queries
+import type { IPatchJustificativaBody } from "./justificativas.type";
 
 // FOR UPDATE tranca a linha do aluno ate o fim da transacao. Requisicoes simultaneas para o mesmo
 // aluno (ex.: duplo clique) passam uma de cada vez, e a segunda ja enxerga o que a primeira gravou
@@ -139,3 +138,64 @@ const resultado = await pool.query<IGetJustificativasResponse>(
 );
 return resultado.rows;
 }
+
+
+//////////////////////////
+// PATCH JUSTIFICATIVAS //
+//////////////////////////
+
+const BUSCAR_GRUPO_JUSTIFICATIVA = `
+  SELECT
+    p.id_matricula,
+    j.criado_em::text AS criado_em,
+    j.motivo
+  FROM atenadados.justificativas j
+  JOIN atenadados.presencas p ON p.id = j.id_presenca
+  JOIN atenadados.matriculas m ON m.id = p.id_matricula
+  WHERE j.id = $1
+  FOR NO KEY UPDATE OF m
+`;
+
+const ALTERAR_STATUS_JUSTIFICATIVAS = `
+  UPDATE atenadados.justificativas j
+  SET status = $1
+  FROM atenadados.presencas p
+  WHERE j.id_presenca = p.id
+    AND p.id_matricula = $2
+    AND j.criado_em = $3::timestamptz
+    AND j.motivo IS NOT DISTINCT FROM $4
+  RETURNING j.id_presenca
+`;
+
+const ALTERAR_STATUS_PRESENCAS = `
+UPDATE atenadados.presencas
+SET status = $1
+WHERE id = ANY($2::uuid[])
+AND lower(status) IN ('falta', 'justificado')
+`;
+
+export async function patchJustificativas(
+  id: string,
+  statusAnalise: IPatchJustificativaBody["statusAnalise"],
+) {
+  return executarTransacao(async (client) => {
+    const busca = await client.query(BUSCAR_GRUPO_JUSTIFICATIVA, [id]);
+    if (busca.rows.length === 0) {
+      throw new Error("JUSTIFICATIVA_NAO_ENCONTRADA");
+    }
+
+    const { id_matricula, criado_em, motivo } = busca.rows[0];
+    const atualizadas = await client.query(ALTERAR_STATUS_JUSTIFICATIVAS, [
+      statusAnalise,
+      id_matricula,
+      criado_em,
+      motivo,
+    ]);
+
+const idsPresenca = atualizadas.rows.map((row) => row.id_presenca);
+  if (idsPresenca.length > 0) {
+    const novoStatusPresenca = statusAnalise === "aprovado" ? "justificado" : "falta";
+    await client.query(ALTERAR_STATUS_PRESENCAS, [novoStatusPresenca, idsPresenca]);
+}
+
+  })}

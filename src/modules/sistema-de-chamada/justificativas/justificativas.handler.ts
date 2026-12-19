@@ -2,6 +2,9 @@ import type { Request, Response } from "express";
 import { postJustificativa } from "./justificativas.repository";
 import { getJustificativasSchema, postJustificativaSchema } from "./justificativas.type";
 import { getJustificativas } from "./justificativas.repository";
+import { patchJustificativaParamsSchema } from "./justificativas.type";
+import { patchJustificativaSchema } from "./justificativas.type";
+import { patchJustificativas } from "./justificativas.repository";
 
 export async function criarJustificativa(req: Request, res: Response) {
   const resultado = postJustificativaSchema.safeParse(req.body);
@@ -72,7 +75,48 @@ export async function listarJustificativas(req: Request, res: Response) {
     })
   }
 
+}
 
 
-  
+////////////////////////
+//PATCH JUSTIFICATIVAS//
+////////////////////////
+
+export async function atualizarStatusJustificativas(req: Request, res: Response) {
+  const resultadoIdParam = patchJustificativaParamsSchema.safeParse(req.params);
+  if (!resultadoIdParam.success) {
+    return res.status(400).json({
+      sucesso: false,
+      erro: "PARAMETROS_INVALIDOS",
+    });
+  }
+
+  const resultadoStatusAnalise = patchJustificativaSchema.safeParse(req.body);
+  if (!resultadoStatusAnalise.success) {
+    return res.status(400).json({
+      sucesso: false,
+      erro: "STATUS_ANALISE_INVALIDO",
+    });
+  }
+
+  try {
+    await patchJustificativas(
+      resultadoIdParam.data.id,
+      resultadoStatusAnalise.data.statusAnalise,
+    );
+    return res.status(200).json({ sucesso: true });
+  } catch (error: any) {
+    if (error.message === "JUSTIFICATIVA_NAO_ENCONTRADA") {
+      return res.status(404).json({
+        sucesso: false,
+        erro: "JUSTIFICATIVA_NAO_ENCONTRADA",
+      });
+    }
+
+    console.error("Erro interno ao atualizar status da justificativa:", error);
+    return res.status(500).json({
+      sucesso: false,
+      erro: "ERRO_INTERNO_SERVIDOR",
+    });
+  }
 }
