@@ -45,6 +45,10 @@ test('roteador de usuários registra todas as rotas especificadas no contrato', 
 
 test('esquemas de validação verificam identificador GUID, termo de busca e filtro de atrasados', () => {
   assert.equal(idSchema.safeParse(ID_USUARIO_VALIDO).success, true);
+  assert.equal(
+    idSchema.parse('00000000-0000-0000-0000-0000000000AB'),
+    '00000000-0000-0000-0000-0000000000ab',
+  );
   assert.equal(idSchema.safeParse('identificador-invalido').success, false);
 
   assert.equal(buscaSchema.safeParse('  joao  ').success, true);
@@ -116,6 +120,8 @@ test('listagem padrão sem parâmetros de consulta retorna a estrutura completa 
     await listarUsuarios({ query: {} } as unknown as Request, res);
     assert.equal(estado.status, 200);
     assert.equal(consultasExecutadas.length, 1);
+    assert.ok(consultasExecutadas[0]?.includes('p.data_fim >'));
+    assert.ok(!consultasExecutadas[0]?.includes('p.data_fim >='));
     assert.deepEqual(estado.body, [
       {
         id: ID_USUARIO_VALIDO,
@@ -449,5 +455,55 @@ test('endpoints HTTP respondem conforme o contrato para listagem, busca, atrasad
     await new Promise<void>((resolve, reject) =>
       servidor.close((err) => (err ? reject(err) : resolve())),
     );
+  }
+});
+
+test('filtro atrasados=false mantém o fluxo padrão e erros inesperados do banco retornam status 500', async () => {
+  const queryOriginal = pool.query;
+  let consultaSql = '';
+  (pool as any).query = async (sql: string) => {
+    consultaSql = sql;
+    return {
+      rows: [{ id: ID_USUARIO_VALIDO, nome: 'Joao Silva', cpf: '12345678900' }],
+      rowCount: 1,
+    };
+  };
+
+  try {
+    const { res: resBusca, estado: estadoBusca } = criarRespostaMock();
+    await listarUsuarios(
+      { query: { q: 'joao', atrasados: 'false' } } as unknown as Request,
+      resBusca,
+    );
+    assert.equal(estadoBusca.status, 200);
+    assert.ok(!consultaSql.includes('FROM emprestimos'));
+    assert.deepEqual(estadoBusca.body, [
+      { id: ID_USUARIO_VALIDO, nome: 'Joao Silva', cpf: '12345678900' },
+    ]);
+
+    const consoleErroOriginal = console.error;
+    console.error = () => {};
+    try {
+      (pool as any).query = async () => {
+        throw new Error('falha simulada de conexão');
+      };
+
+      const { res: resErroLista, estado: estadoErroLista } = criarRespostaMock();
+      await listarUsuarios({ query: {} } as unknown as Request, resErroLista);
+      assert.equal(estadoErroLista.status, 500);
+      assert.equal(estadoErroLista.body, 'Erro ao buscar usuários. Verificar logs.');
+
+      const { res: resErroResumo, estado: estadoErroResumo } = criarRespostaMock();
+      await buscarResumoUsuario(
+        { params: { id: ID_USUARIO_VALIDO } } as unknown as Request,
+        resErroResumo,
+      );
+      assert.equal(estadoErroResumo.status, 500);
+      assert.equal(estadoErroResumo.body, 'Erro ao buscar resumo do usuário. Verificar logs.');
+    } finally {
+      console.error = consoleErroOriginal;
+    }
+  } finally {
+    pool.query = queryOriginal;
   }
 });

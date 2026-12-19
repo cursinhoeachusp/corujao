@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const idSchema = z.guid();
+export const idSchema = z.guid().transform((id) => id.toLowerCase());
 
 export const buscaSchema = z.string().trim().min(1);
 

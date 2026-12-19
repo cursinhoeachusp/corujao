@@ -74,7 +74,7 @@ const CONDICAO_PENALIDADE_ATIVA_SQL = `
     WHERE p.id_aluno = a.id
       AND (
         p.data_fim IS NULL
-        OR p.data_fim >= (now() AT TIME ZONE '${FUSO_HORARIO}')::date
+        OR p.data_fim > (now() AT TIME ZONE '${FUSO_HORARIO}')::date
       )
   )
 `;
