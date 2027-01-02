@@ -9,6 +9,7 @@ import { diasLetivosRoutes } from "./modules/sistema-de-chamada/dias-letivos/dia
 import { estatisticasRoutes } from "./modules/sistema-de-chamada/estatisticas/estatisticas.routes.js";
 import { justificativasRoutes } from "./modules/sistema-de-chamada/justificativas/justificativas.routes.js";
 import { presencasRoutes } from "./modules/sistema-de-chamada/presencas/presencas.routes.js";
+import { usuariosRoutes } from "./modules/biblioteca/usuarios/usuarios.routes.js";
 import { reservasRoutes } from './modules/biblioteca/reservas/reservas.routes.js';
 import { emprestimosRoutes } from "./modules/biblioteca/emprestimos/emprestimos.routes.js";
 import { penalidadeRoutes } from './modules/biblioteca/penalidade/penalidade.routes.js';
@@ -31,6 +32,7 @@ app.use("/api/presencas", presencasRoutes);
 app.use("/api/estatisticas", estatisticasRoutes);
 app.use("/api/biblioteca/livros", livrosRoutes);
 app.use("/api/biblioteca/exemplares", exemplaresRoutes);
+app.use("/api/biblioteca/usuarios", usuariosRoutes);
 app.use('/api/biblioteca/reservas', reservasRoutes);
 app.use('/api/biblioteca/emprestimos', emprestimosRoutes);
 app.use('/api/biblioteca/penalidade', penalidadeRoutes);
