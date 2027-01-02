@@ -456,6 +456,15 @@ Se enviarem algo diferente de "aprovado" ou "rejeitado":
 }
 ```
 
+Se o ID enviado na URL não for um UUID válido (Status `400`, ex: `/api/justificativas/123/status`):
+
+```json
+{
+  "sucesso": false,
+  "erro": "PARAMETROS_INVALIDOS"
+}
+```
+
 Se houver um erro interno de banco de dados ou servidor
 
 ```json

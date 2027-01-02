@@ -4,6 +4,7 @@ import type { Request, Response } from "express";
 import { pool } from "../../../config/db";
 import { criarJustificativa } from "./justificativas.handler";
 import { listarJustificativas } from "./justificativas.handler";
+import { atualizarStatusJustificativas } from "./justificativas.handler";
 
 // Isolamento: o teste NAO usa dados do seed nem apaga dados reais.
 //   - os alunos tem RA "TJ-..." e e-mail "tj-...@teste.local"
@@ -18,6 +19,7 @@ const RA_C = "TJ-C"; // ingresso 2026-02-02, evadido em 2026-04-01 (sem nova mat
 const RA_GET_1 = "TJ-GET-1"; // aluno com varias justificativas (pendente, aprovada, rejeitada)
 const RA_GET_2 = "TJ-GET-2"; // segundo aluno para validar listagem geral da coordenacao
 const RA_GET_VAZIO = "TJ-GET-VAZIO"; // aluno valido sem nenhuma justificativa
+const RA_PATCH = "TJ-PATCH";
 const ALUNOS: Array<{
   ra: string;
   matriculas: Array<{ ingresso: string; evasao?: string }>;
@@ -34,6 +36,7 @@ const ALUNOS: Array<{
   { ra: RA_GET_1, matriculas: [{ ingresso: "2026-02-02" }] },
   { ra: RA_GET_2, matriculas: [{ ingresso: "2026-02-02" }] },
   { ra: RA_GET_VAZIO, matriculas: [{ ingresso: "2026-02-02" }] },
+  { ra: RA_PATCH, matriculas: [{ ingresso: "2026-02-02" }] },
 ];
 
 
@@ -62,6 +65,28 @@ const res = simularResponse();
 const req = {query: ra !== undefined ? {ra} : {}} as Request
 await listarJustificativas(req, res as Response);
 return res
+}
+
+async function atualizarStatus(id: string, statusAnalise: unknown) {
+  const req = { params: { id }, body: { statusAnalise } } as unknown as Request;
+  const res = simularResponse();
+  await atualizarStatusJustificativas(req, res as Response);
+  return res;
+}
+
+async function statusNoBanco(ra: string, datas: string[]) {
+  const { rows } = await pool.query(
+    `SELECT d.data::text AS data, j.status AS justificativa, p.status AS presenca
+     FROM atenadados.justificativas j
+     JOIN atenadados.presencas p ON p.id = j.id_presenca
+     JOIN atenadados.matriculas m ON m.id = p.id_matricula
+     JOIN atenadados.alunos a ON a.id = m.id_aluno
+     JOIN atenadados.dias_letivos d ON d.id = p.id_dia_letivo
+     WHERE a.ra = $1 AND d.data = ANY($2::date[])
+     ORDER BY d.data`,
+    [ra, datas],
+  );
+  return rows as Array<{ data: string; justificativa: string; presenca: string }>;
 }
 
 // quantas presencas e justificativas o aluno tem nessas datas (todas as matriculas)
@@ -386,4 +411,165 @@ test("200: filtro por ra traz historico completo e sem ra traz apenas pendentes"
   const pendentesDoAluno = geral.jsonFinal.filter((j: any) => j.ra === RA_GET_2);
   assert.equal(pendentesDoAluno.length, 1);
   assert.equal(pendentesDoAluno[0].motivo, "Motivo pendente");
+});
+
+
+//////////////////////////
+// PATCH JUSTIFICATIVAS //
+//////////////////////////
+
+const UUID_INEXISTENTE = "550e8400-e29b-41d4-a716-446655440000";
+
+test("400: id fora do formato UUID é bloqueado", async () => {
+  const res = await atualizarStatus("123", "aprovado");
+  assert.equal(res.statusFinal, 400);
+  assert.equal(res.jsonFinal.erro, "PARAMETROS_INVALIDOS");
+});
+
+test("400: statusAnalise invalido ou ausente é bloqueado", async () => {
+  for (const valor of ["pendente", "Aprovado", undefined]) {
+    const res = await atualizarStatus(UUID_INEXISTENTE, valor);
+    assert.equal(res.statusFinal, 400);
+    assert.equal(res.jsonFinal.erro, "STATUS_ANALISE_INVALIDO");
+  }
+});
+
+test("404: justificativa inexistente", async () => {
+  const res = await atualizarStatus(UUID_INEXISTENTE, "aprovado");
+  assert.equal(res.statusFinal, 404);
+  assert.equal(res.jsonFinal.erro, "JUSTIFICATIVA_NAO_ENCONTRADA");
+});
+
+test("200: aprova todas as datas do lote sem misturar outro envio com mesmo motivo", async () => {
+  const lote = ["2026-03-02", "2026-03-03", "2026-03-04"];
+  const outroEnvio = ["2026-03-09"];
+  await justificar(RA_PATCH, lote, "Consulta patch");
+  await justificar(RA_PATCH, outroEnvio, "Consulta patch");
+
+  const lista = await listar(RA_PATCH);
+  const itemLote = lista.jsonFinal.find((j: any) => j.datasFalta.length === 3);
+  assert.ok(itemLote);
+
+  const res = await atualizarStatus(itemLote.id, "aprovado");
+  assert.equal(res.statusFinal, 200);
+  assert.deepEqual(res.jsonFinal, { sucesso: true });
+
+  assert.deepEqual(
+    await statusNoBanco(RA_PATCH, lote),
+    lote.map((data) => ({ data, justificativa: "aprovado", presenca: "justificado" })),
+  );
+  assert.deepEqual(await statusNoBanco(RA_PATCH, outroEnvio), [
+    { data: "2026-03-09", justificativa: "pendente", presenca: "falta" },
+  ]);
+});
+
+test("200: rejeita justificativa pendente mantendo presenca como falta", async () => {
+  await justificar(RA_PATCH, ["2026-03-10"], "Rejeicao patch");
+  const lista = await listar(RA_PATCH);
+  const item = lista.jsonFinal.find((j: any) => j.datasFalta.includes("2026-03-10"));
+  assert.ok(item);
+
+  const res = await atualizarStatus(item.id, "rejeitado");
+  assert.equal(res.statusFinal, 200);
+  assert.deepEqual(await statusNoBanco(RA_PATCH, ["2026-03-10"]), [
+    { data: "2026-03-10", justificativa: "rejeitado", presenca: "falta" },
+  ]);
+});
+
+test("200: permite reverter aprovado -> rejeitado -> aprovado", async () => {
+  await justificar(RA_PATCH, ["2026-03-12"], "Reversao patch");
+  const lista = await listar(RA_PATCH);
+  const item = lista.jsonFinal.find((j: any) => j.datasFalta.includes("2026-03-12"));
+  assert.ok(item);
+
+  assert.equal((await atualizarStatus(item.id, "aprovado")).statusFinal, 200);
+  assert.deepEqual(await statusNoBanco(RA_PATCH, ["2026-03-12"]), [
+    { data: "2026-03-12", justificativa: "aprovado", presenca: "justificado" },
+  ]);
+
+  assert.equal((await atualizarStatus(item.id, "rejeitado")).statusFinal, 200);
+  assert.deepEqual(await statusNoBanco(RA_PATCH, ["2026-03-12"]), [
+    { data: "2026-03-12", justificativa: "rejeitado", presenca: "falta" },
+  ]);
+
+  assert.equal((await atualizarStatus(item.id, "aprovado")).statusFinal, 200);
+  assert.deepEqual(await statusNoBanco(RA_PATCH, ["2026-03-12"]), [
+    { data: "2026-03-12", justificativa: "aprovado", presenca: "justificado" },
+  ]);
+});
+
+test("200: nao sobrescreve presenca ja marcada como 'presente'", async () => {
+  await pool.query(
+    `INSERT INTO atenadados.presencas (id_matricula, id_dia_letivo, status)
+     SELECT m.id, d.id, 'presente'
+     FROM atenadados.matriculas m
+     JOIN atenadados.alunos a ON a.id = m.id_aluno
+     JOIN atenadados.dias_letivos d ON d.data = $2::date AND d.turno = $3
+     WHERE a.ra = $1`,
+    [RA_PATCH, "2026-03-13", TURNO],
+  );
+  await justificar(RA_PATCH, ["2026-03-13"], "Presenca existente");
+
+  const lista = await listar(RA_PATCH);
+  const item = lista.jsonFinal.find((j: any) => j.datasFalta.includes("2026-03-13"));
+  assert.ok(item);
+
+  assert.equal((await atualizarStatus(item.id, "aprovado")).statusFinal, 200);
+  assert.deepEqual(await statusNoBanco(RA_PATCH, ["2026-03-13"]), [
+    { data: "2026-03-13", justificativa: "aprovado", presenca: "presente" },
+  ]);
+
+  assert.equal((await atualizarStatus(item.id, "rejeitado")).statusFinal, 200);
+  assert.deepEqual(await statusNoBanco(RA_PATCH, ["2026-03-13"]), [
+    { data: "2026-03-13", justificativa: "rejeitado", presenca: "presente" },
+  ]);
+});
+
+test("200: atualiza justificativa com motivo NULL", async () => {
+  const { rows: presenca } = await pool.query(
+    `INSERT INTO atenadados.presencas (id_matricula, id_dia_letivo, status)
+     SELECT m.id, d.id, 'falta'
+     FROM atenadados.matriculas m
+     JOIN atenadados.alunos a ON a.id = m.id_aluno
+     JOIN atenadados.dias_letivos d ON d.data = $2::date AND d.turno = $3
+     WHERE a.ra = $1
+     RETURNING id`,
+    [RA_PATCH, "2026-03-30", TURNO],
+  );
+  const { rows: just } = await pool.query(
+    `INSERT INTO atenadados.justificativas (id_presenca, motivo) VALUES ($1, NULL) RETURNING id`,
+    [presenca[0].id],
+  );
+
+  assert.equal((await atualizarStatus(just[0].id, "aprovado")).statusFinal, 200);
+  assert.deepEqual(await statusNoBanco(RA_PATCH, ["2026-03-30"]), [
+    { data: "2026-03-30", justificativa: "aprovado", presenca: "justificado" },
+  ]);
+});
+
+test("corrida: dois PATCH simultaneos no mesmo ID nao travam nem deixam estado misturado", async () => {
+  const datas = ["2026-03-16", "2026-03-17"];
+  await justificar(RA_PATCH, datas, "Corrida patch");
+
+  const lista = await listar(RA_PATCH);
+  const item = lista.jsonFinal.find((j: any) => j.datasFalta.includes("2026-03-16"));
+  assert.ok(item);
+
+  const [res1, res2] = await Promise.all([
+    atualizarStatus(item.id, "aprovado"),
+    atualizarStatus(item.id, "rejeitado"),
+  ]);
+  assert.equal(res1.statusFinal, 200);
+  assert.equal(res2.statusFinal, 200);
+
+ const final = await statusNoBanco(RA_PATCH, datas);
+  assert.equal(final.length, 2);
+
+  const [primeiro, segundo] = final;
+  assert.ok(primeiro && segundo);
+
+  assert.equal(primeiro.justificativa, segundo.justificativa);
+  const presencaEsperada = primeiro.justificativa === "aprovado" ? "justificado" : "falta";
+  assert.equal(primeiro.presenca, presencaEsperada);
+  assert.equal(segundo.presenca, presencaEsperada);
 });
