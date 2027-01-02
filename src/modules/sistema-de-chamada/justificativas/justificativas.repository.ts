@@ -1,6 +1,8 @@
 import { executarTransacao } from "../../../config/db";
 import { nivelamentoValeParaIngresso } from "../dias-letivos/dias-letivos.regras";
 import type { IPostJustificativaBody } from "./justificativas.type";
+import {pool} from "../../../config/db";
+import { IGetJustificativasResponse } from "./justificativas.type";
 
 // queries
 
@@ -89,4 +91,51 @@ export async function postJustificativa(dados: IPostJustificativaBody) {
       }
     }
   });
+}
+
+
+////////////////////////
+// GET/JUSTIFICATIVA //
+//////////////////////
+
+const VERIFICAR_ALUNO_EXISTE = `
+  SELECT 1 FROM atenadados.alunos WHERE ra = $1
+`;
+
+const LISTAR_JUSTIFICATIVAS = `
+  SELECT
+    MIN(j.id::text) AS id,
+    a.ra,
+    u.nome,
+    m.turno,
+    array_agg(d.data::text ORDER BY d.data) AS "datasFalta",
+    j.motivo,
+    j.status AS "statusAnalise",
+    j.criado_em AS "dataEnvio"
+  FROM atenadados.justificativas j
+  JOIN atenadados.presencas p ON p.id = j.id_presenca
+  JOIN atenadados.dias_letivos d ON d.id = p.id_dia_letivo
+  JOIN atenadados.matriculas m ON m.id = p.id_matricula
+  JOIN atenadados.alunos a ON a.id = m.id_aluno
+  JOIN atenadados.usuarios u ON u.id = a.id_usuario
+  WHERE ($1::text IS NULL AND j.status = 'pendente')
+     OR ($1::text IS NOT NULL AND a.ra = $1)
+  GROUP BY a.ra, u.nome, m.turno, j.motivo, j.status, j.criado_em
+  ORDER BY j.criado_em DESC
+`;
+
+export async function getJustificativas(ra?: string): Promise<IGetJustificativasResponse[]>{
+if (ra) {
+  const alunoExiste = await pool.query(VERIFICAR_ALUNO_EXISTE, [ra]);
+  if (alunoExiste.rows.length === 0){
+    throw new Error("ALUNO_NAO_ENCONTRADO");
+  }
+
+}
+
+const resultado = await pool.query<IGetJustificativasResponse>(
+  LISTAR_JUSTIFICATIVAS,
+  [ra ?? null],
+);
+return resultado.rows;
 }

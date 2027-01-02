@@ -365,7 +365,7 @@ Pode receber parâmetros de busca na URL (ex: `GET /api/justificativas?ra=202401
     "turno": "Vespertino",
     "datasFalta": ["2026-05-21", "2026-05-22"],
     "motivo": "Falta de energia elétrica no bairro...",
-    "statusAnalise": "Pendente",
+    "statusAnalise": "pendente",
     "dataEnvio": "2026-05-23T14:30:00Z"
   },
   {
@@ -375,7 +375,7 @@ Pode receber parâmetros de busca na URL (ex: `GET /api/justificativas?ra=202401
     "turno": "Vespertino"
     "datasFalta": ["2026-04-10"],
     "motivo": "Atestado médico (anexo entregue).",
-    "statusAnalise": "Aprovado",
+    "statusAnalise": "aprovado",
     "dataEnvio": "2026-04-11T09:15:00Z"
   }
 ]
@@ -400,7 +400,14 @@ Se o RA passado na query string não existir no banco:
   "erro": "ALUNO_NAO_ENCONTRADO"
 }
 ```
+Se os parâmetros enviados na query string estiverem malformados (Status `400`, ex: `?ra=123&ra=456`):
 
+```json
+{
+  "sucesso": false,
+  "erro": "PARAMETROS_INVALIDOS"
+}
+```
 ## PATCH /api/justificativas/:id/status
 
 ### Tela
@@ -417,7 +424,7 @@ Rota para aprovar ou rejeitar uma justificativa
 
 ```json
 {
-  "statusAnalise": "Aprovado"
+  "statusAnalise": "aprovado"
 }
 ```
 
@@ -440,7 +447,7 @@ Se o ID da justificativa não existir (alguém pode ter apagado antes):
 }
 ```
 
-Se enviarem algo diferente de "Aprovado" ou "Rejeitado":
+Se enviarem algo diferente de "aprovado" ou "rejeitado":
 
 ```json
 {

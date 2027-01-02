@@ -3,6 +3,7 @@ import test, { after, before } from "node:test";
 import type { Request, Response } from "express";
 import { pool } from "../../../config/db";
 import { criarJustificativa } from "./justificativas.handler";
+import { listarJustificativas } from "./justificativas.handler";
 
 // Isolamento: o teste NAO usa dados do seed nem apaga dados reais.
 //   - os alunos tem RA "TJ-..." e e-mail "tj-...@teste.local"
@@ -14,6 +15,27 @@ const TURNO = "TesteJustificativas";
 const RA_A = "TJ-A"; // ingresso 2026-02-02, ativo
 const RA_B = "TJ-B"; // 1a matricula 2026-02-02 a 2026-04-01 (evadido), nova matricula em 2026-05-04
 const RA_C = "TJ-C"; // ingresso 2026-02-02, evadido em 2026-04-01 (sem nova matricula)
+const RA_GET_1 = "TJ-GET-1"; // aluno com varias justificativas (pendente, aprovada, rejeitada)
+const RA_GET_2 = "TJ-GET-2"; // segundo aluno para validar listagem geral da coordenacao
+const RA_GET_VAZIO = "TJ-GET-VAZIO"; // aluno valido sem nenhuma justificativa
+const ALUNOS: Array<{
+  ra: string;
+  matriculas: Array<{ ingresso: string; evasao?: string }>;
+}> = [
+  { ra: RA_A, matriculas: [{ ingresso: "2026-02-02" }] },
+  {
+    ra: RA_B,
+    matriculas: [
+      { ingresso: "2026-02-02", evasao: "2026-04-01" },
+      { ingresso: "2026-05-04" },
+    ],
+  },
+  { ra: RA_C, matriculas: [{ ingresso: "2026-02-02", evasao: "2026-04-01" }] },
+  { ra: RA_GET_1, matriculas: [{ ingresso: "2026-02-02" }] },
+  { ra: RA_GET_2, matriculas: [{ ingresso: "2026-02-02" }] },
+  { ra: RA_GET_VAZIO, matriculas: [{ ingresso: "2026-02-02" }] },
+];
+
 
 function simularResponse() {
   const res: any = { statusFinal: 200, jsonFinal: null };
@@ -33,6 +55,13 @@ async function justificar(ra: string, datasFalta: string[], motivo = "motivo de 
   const res = simularResponse();
   await criarJustificativa(req, res as Response);
   return res;
+}
+
+async function listar(ra?: string) {
+const res = simularResponse();
+const req = {query: ra !== undefined ? {ra} : {}} as Request
+await listarJustificativas(req, res as Response);
+return res
 }
 
 // quantas presencas e justificativas o aluno tem nessas datas (todas as matriculas)
@@ -83,12 +112,9 @@ async function criarAluno(ra: string, matriculas: Array<{ ingresso: string; evas
 before(async () => {
   await limpar(); // sobras de uma execucao interrompida
 
-  await criarAluno(RA_A, [{ ingresso: "2026-02-02" }]);
-  await criarAluno(RA_B, [
-    { ingresso: "2026-02-02", evasao: "2026-04-01" },
-    { ingresso: "2026-05-04" },
-  ]);
-  await criarAluno(RA_C, [{ ingresso: "2026-02-02", evasao: "2026-04-01" }]);
+  for (const {ra, matriculas} of ALUNOS) {
+    await criarAluno(ra, matriculas);
+  }
 
   const dias: Array<[string, string]> = [
     ["2026-01-26", "Normal"], // antes do ingresso
@@ -256,4 +282,108 @@ test("corrida: mesmas datas em ordens opostas nao travam (sem deadlock) nem dao 
   assert.equal(respostas.filter((r) => r.statusFinal === 409).length, 9);
   assert.equal(respostas.filter((r) => r.statusFinal === 500).length, 0);
   assert.deepEqual(await contar(RA_A, ["2026-03-16", "2026-03-17"]), { presencas: 2, justificativas: 2 });
+});
+
+
+/////////////////////////
+// GET JUSTIFICATIVAS ///
+////////////////////////
+
+test("400: schema bloqueia query string malformada", async () => {
+  const res = simularResponse();
+  await listarJustificativas({query:{ra: ["123", "456"]}} as unknown as Request, res as Response);
+  assert.equal(res.jsonFinal.erro, "PARAMETROS_INVALIDOS")
+  
+});
+
+test("404: RA enviado não corresponde a nenhum aluno da base de dados", async () =>{
+ const res = await listar("TJ-INEXISTENTE");
+ assert.equal(res.statusFinal, 404);
+ assert.equal(res.jsonFinal.erro, "ALUNO_NAO_ENCONTRADO");
+
+});
+
+test("200: Aluno sem justificativa", async () => {
+  const res = await listar(RA_GET_VAZIO);
+  assert.equal(res.statusFinal, 200);
+  assert.deepEqual(res.jsonFinal, []);
+})
+
+test("200: agrupa datas da mesma justificativa em ordem cronologica", async () => {
+  await justificar(RA_GET_1, ["2026-03-04", "2026-03-02", "2026-03-03"], "Consulta medica");
+
+  const res = await listar(RA_GET_1);
+  assert.equal(res.statusFinal, 200);
+  assert.equal(res.jsonFinal.length, 1);
+
+  const [item] = res.jsonFinal;
+  assert.ok(item.id);
+  assert.ok(item.dataEnvio);
+  assert.equal(item.ra, RA_GET_1);
+  assert.equal(item.nome, `Aluno ${RA_GET_1}`);
+  assert.equal(item.turno, TURNO);
+  assert.deepEqual(item.datasFalta, ["2026-03-02", "2026-03-03", "2026-03-04"]);
+  assert.equal(item.motivo, "Consulta medica");
+  assert.equal(item.statusAnalise, "pendente");
+});
+
+test("200: envios separados com o mesmo motivo não se misturam", async () => {
+  // Reaproveitando a justificativa criada para esse aluno ficticio
+  await justificar(RA_GET_1, ["2026-03-09"], "Consulta medica");
+  const res = await listar(RA_GET_1);
+  assert.equal(res.statusFinal, 200);
+  assert.equal(res.jsonFinal.length, 2); // TODO: arrumar, porque caso eu mude testes de lugar isso pode quebrar
+  
+  for (const item of res.jsonFinal){
+  assert.ok(item.id);
+  assert.ok(item.dataEnvio);
+  assert.equal(item.ra, RA_GET_1);
+  assert.equal(item.nome, `Aluno ${RA_GET_1}`);
+  assert.equal(item.turno, TURNO);
+  assert.equal(item.motivo, "Consulta medica");
+  assert.equal(item.statusAnalise, "pendente");
+  }
+  // O envio mais recente vem primeiro por causa do ORDER BY j.criado_em DESC
+  assert.deepEqual(res.jsonFinal[0].datasFalta, ["2026-03-09"]);
+  assert.deepEqual(res.jsonFinal[1].datasFalta, ["2026-03-02", "2026-03-03", "2026-03-04"]);
+});
+
+test("200: filtro por ra traz historico completo e sem ra traz apenas pendentes", async () => {
+  await justificar(RA_GET_2, ["2026-03-10"], "Motivo aprovado");
+  await justificar(RA_GET_2, ["2026-03-12"], "Motivo rejeitado");
+  await justificar(RA_GET_2, ["2026-03-13"], "Motivo pendente");
+
+  // Simula analise da coordenacao direto no banco apenas para o RA_GET_2
+  for (const [status, motivo] of [
+    ["aprovado", "Motivo aprovado"],
+    ["rejeitado", "Motivo rejeitado"],
+  ]) {
+    await pool.query(
+      `UPDATE atenadados.justificativas j
+       SET status = $1
+       FROM atenadados.presencas p
+       JOIN atenadados.matriculas m ON m.id = p.id_matricula
+       JOIN atenadados.alunos a ON a.id = m.id_aluno
+       WHERE j.id_presenca = p.id
+         AND a.ra = $2
+         AND j.motivo = $3`,
+      [status, RA_GET_2, motivo],
+    );
+  }
+
+  // 1. Com ?ra=... -> deve retornar os 3 status (historico do aluno)
+  const porRa = await listar(RA_GET_2);
+  assert.equal(porRa.statusFinal, 200);
+  assert.equal(porRa.jsonFinal.length, 3);
+  const statusRetornados = porRa.jsonFinal.map((j: any) => j.statusAnalise).sort();
+  assert.deepEqual(statusRetornados, ["aprovado", "pendente", "rejeitado"]);
+
+  // 2. Sem ?ra=... -> deve retornar apenas pendentes (visao da coordenacao)
+  const geral = await listar();
+  assert.equal(geral.statusFinal, 200);
+  assert.ok(geral.jsonFinal.every((j: any) => j.statusAnalise === "pendente"));
+
+  const pendentesDoAluno = geral.jsonFinal.filter((j: any) => j.ra === RA_GET_2);
+  assert.equal(pendentesDoAluno.length, 1);
+  assert.equal(pendentesDoAluno[0].motivo, "Motivo pendente");
 });
